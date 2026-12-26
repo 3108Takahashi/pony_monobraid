@@ -405,11 +405,23 @@
 
   // Intro Notice Overlay (first tap unlocks browser audio & starts OP BGM!)
   const introNotice = document.getElementById('intro-notice');
+  const isEndingPreview = new URLSearchParams(location.search).get('preview') === 'ending';
   if (introNotice) {
+    if (isEndingPreview) {
+      introNotice.querySelector('.notice-eyebrow').textContent = '— ENDING PREVIEW —';
+      introNotice.querySelector('.notice-body').innerHTML = '<b>天罰エンディング演出（約5.7秒）</b>を再生します。<br>音声付きで確認できます。';
+      introNotice.querySelector('.notice-tap').textContent = 'タップして天罰演出を再生';
+    }
     introNotice.addEventListener('pointerdown', () => {
       audio.init();
-      audio.setBgm('title');
       introNotice.classList.add('hidden');
+      if (isEndingPreview) {
+        titleOpen = false;
+        titleScreen.classList.add('hidden');
+        playDivineRetributionCutscene();
+      } else {
+        audio.setBgm('title');
+      }
     }, { once: true });
   }
 
