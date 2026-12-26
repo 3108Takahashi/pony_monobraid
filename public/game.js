@@ -32,6 +32,7 @@
     deaths: 0,
     playSeconds: 0,
     clearTimeSeconds: null,
+    everCleared: false,
     endlessBestFloor: 0,
     endlessBestKills: 0,
     graceClaimedStages: {}, // { stage1: true, stage2: true, ... }
@@ -57,7 +58,10 @@
   };
   function stProg() { return world.stages[world.stage]; }
   function isGameCleared() {
-    return world.clearTimeSeconds !== null || (world.offeredCount || 0) >= 4 || !!(world.stages[4] && world.stages[4].bossTailOffered);
+    return !!world.everCleared || world.clearTimeSeconds !== null || (world.offeredCount || 0) >= 4 || !!(world.stages[4] && world.stages[4].bossTailOffered);
+  }
+  function isCurrentRunCompleted() {
+    return !!(world.stages[4] && world.stages[4].bossTailOffered) || (world.offeredCount || 0) >= 4;
   }
 
   let player = {
@@ -153,6 +157,7 @@
         world.deaths = s.world.deaths || 0;
         world.playSeconds = s.world.playSeconds || 0;
         world.clearTimeSeconds = s.world.clearTimeSeconds ?? null;
+        world.everCleared = !!(s.world.everCleared || s.world.clearTimeSeconds !== null || (s.world.offeredCount || 0) >= 4 || (s.world.stages?.[4]?.bossTailOffered));
         world.endlessBestFloor = s.world.endlessBestFloor || 0;
         world.endlessBestKills = s.world.endlessBestKills || 0;
         world.graceClaimedStages = s.world.graceClaimedStages || {};
@@ -497,8 +502,12 @@
   const endlessRecordHint = document.getElementById('endless-record-hint');
   const btnTitleAuth = document.getElementById('btn-title-auth');
   function refreshTitleUI() {
-    if (localStorage.getItem(SAVE_KEY)) {
+    if (isCurrentRunCompleted()) {
+      btnStart.textContent = '最初から巡礼する';
+    } else if (localStorage.getItem(SAVE_KEY)) {
       btnStart.textContent = '巡礼を再開する';
+    } else {
+      btnStart.textContent = '巡礼を始める';
     }
     const unlocked = isGameCleared();
     if (btnEndless) btnEndless.style.display = unlocked ? 'block' : 'none';
@@ -587,6 +596,26 @@
   btnStart.onclick = () => {
     audio.init();
     audio.shrineChime();
+    if (isCurrentRunCompleted()) {
+      // Start a fresh Stage 1 Lv.1 campaign run while preserving post-clear unlocks & Endless Mode records!
+      world.everCleared = true;
+      world.stage = 1;
+      world.offeredCount = 0;
+      world.deaths = 0;
+      world.playSeconds = 0;
+      world.clearTimeSeconds = null;
+      world.graceClaimedStages = {};
+      for (let i = 1; i <= 4; i++) world.stages[i] = createEmptyStageProgress(i);
+      player.level = 1;
+      player.maxHp = 85; player.hp = 85;
+      player.maxSt = 60; player.st = 60;
+      player.atk = 20;
+      player.shards = 15;
+      player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0;
+      bloodstain = null;
+      switchStage(1, true);
+      saveGame();
+    }
     audio.setBgm('explore');
     titleOpen = false;
     titleScreen.classList.add('hidden');
@@ -1050,6 +1079,7 @@
 
   function openEndingModal() {
     modalOpen = true;
+    world.everCleared = true;
     audio.bellToll();
     audio.setBgm('ending');
     if (world.clearTimeSeconds === null) {
