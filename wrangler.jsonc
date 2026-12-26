@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "monobraid-stage1-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "a2ff5cbe-c7e0-4139-b3f5-0f2093a6949e",
       "migrations_dir": "migrations"
     },
     {
