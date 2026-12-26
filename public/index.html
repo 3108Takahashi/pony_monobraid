@@ -250,12 +250,36 @@
   }
 
   /* Lore & Clear Modals */
-  #lore-modal, #clear-modal, #ending-modal, #endless-over-modal {
+  #lore-modal, #clear-modal, #ending-modal, #endless-over-modal, #gallery-modal {
     position: absolute; inset: 0; background: rgba(6, 4, 8, 0.88);
     display: none; align-items: center; justify-content: center; z-index: 32;
     padding: 10px;
   }
-  #lore-modal.open, #clear-modal.open, #ending-modal.open, #endless-over-modal.open { display: flex; }
+  #lore-modal.open, #clear-modal.open, #ending-modal.open, #endless-over-modal.open, #gallery-modal.open { display: flex; }
+  .gal-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-shrink: 0; }
+  .gal-tab {
+    flex: 1; padding: 7px 6px; font-family: inherit; font-size: 11.5px; letter-spacing: 0.1em;
+    background: #17131d; border: 1px solid #4a3d35; color: #b5a79a; cursor: pointer;
+  }
+  .gal-tab.active { border-color: #dec285; background: #261f24; color: #f2dfb0; font-weight: 600; }
+  .gal-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 8px; }
+  .gal-nav-btn {
+    padding: 6px 14px; font-family: inherit; font-size: 12px;
+    background: #1a1520; border: 1px solid #6b5842; color: #e8cf9b; cursor: pointer;
+  }
+  .gal-cap { font-size: 11.5px; color: #e6d09c; text-align: center; flex: 1; letter-spacing: 0.06em; }
+  .bgm-list {
+    display: flex; flex-direction: column; gap: 6px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    max-height: 290px; margin-bottom: 10px; padding-right: 2px;
+  }
+  .bgm-item {
+    display: flex; justify-content: space-between; align-items: center; width: 100%;
+    padding: 9px 10px; font-family: inherit; font-size: 11.5px; text-align: left;
+    background: #17131d; border: 1px solid #443942; color: #d8cfc4; cursor: pointer;
+  }
+  .bgm-item.playing { border-color: #dec285; background: #2a2127; color: #f2dfb0; }
+  .bgm-item small { display: block; font-size: 9.5px; color: #9c8f83; margin-top: 2px; }
   .lore-text {
     font-size: 11.5px; color: #d8cfc4; line-height: 1.75; white-space: pre-line;
     margin: 8px 0 10px; text-align: left; letter-spacing: 0.05em;
@@ -381,6 +405,7 @@
       <button class="title-btn" id="btn-start">巡礼を始める</button>
       <button class="title-btn" id="btn-endless" style="display:none; border-color:#b82538; background:linear-gradient(180deg, rgba(78,16,28,0.92), rgba(26,8,14,0.96)); color:#f4d6d6;">地下隠れ家へ潜る（無限殲滅）</button>
       <div id="endless-record-hint" style="display:none; font-size:10px; color:#d4b37f; text-align:center; letter-spacing:0.08em; margin-top:-4px;"></div>
+      <button class="title-btn sec" id="btn-gallery" style="display:none; border-color:#b89758; color:#f2dfb0;">聖堂ギャラリー（音楽・1枚絵）</button>
       <button class="title-btn sec" id="btn-title-auth">Googleでログイン（クラウド保存）</button>
     </div>
     <div class="title-quote">「一つに束ねられし魂は天へ昇り、二つに裂かれし魂は地を這う獣となる」</div>
@@ -444,6 +469,30 @@
       </div>
       <button class="m-btn gold" id="btn-endless-retry" style="justify-content:center; margin-bottom:7px;">もう一度地下へ潜る（B1F）</button>
       <button class="m-btn" id="btn-endless-title" style="justify-content:center;">タイトル画面へ戻る</button>
+    </div>
+  </div>
+
+  <div id="gallery-modal">
+    <div class="m-card" style="border-color:#b89758; background:linear-gradient(180deg, #19131c, #0b090f);">
+      <div class="m-title" style="font-size:16px; color:#f2dfb0;">聖堂ギャラリー</div>
+      <div class="gal-tabs">
+        <button class="gal-tab active" id="gal-tab-art">1枚絵（6枚）</button>
+        <button class="gal-tab" id="gal-tab-bgm">音楽室（6曲）</button>
+      </div>
+      <div id="gal-pane-art">
+        <div class="clear-art-wrap" style="margin:2px 0 6px;"><img id="gal-img" src="assets/clear_stage1.jpg" alt="Gallery Art"></div>
+        <div class="gal-nav">
+          <button class="gal-nav-btn" id="gal-prev">◀</button>
+          <div class="gal-cap" id="gal-cap">1 / 6</div>
+          <button class="gal-nav-btn" id="gal-next">▶</button>
+        </div>
+        <div id="gal-desc" style="font-size:11px; color:#bfb3a4; text-align:center; margin-bottom:10px; line-height:1.5;"></div>
+        <button class="m-btn" id="gal-play-ending" style="justify-content:center; margin-bottom:7px; border-color:#8a7352; color:#dec285;">天罰エンディング演出を再生</button>
+      </div>
+      <div id="gal-pane-bgm" style="display:none;">
+        <div class="bgm-list" id="gal-bgm-list"></div>
+      </div>
+      <button class="m-close" id="gal-close">タイトル画面へ戻る</button>
     </div>
   </div>
 

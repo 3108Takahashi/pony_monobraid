@@ -493,6 +493,7 @@
   const titleScreen = document.getElementById('title-screen');
   const btnStart = document.getElementById('btn-start');
   const btnEndless = document.getElementById('btn-endless');
+  const btnGallery = document.getElementById('btn-gallery');
   const endlessRecordHint = document.getElementById('endless-record-hint');
   const btnTitleAuth = document.getElementById('btn-title-auth');
   function refreshTitleUI() {
@@ -501,6 +502,7 @@
     }
     const unlocked = isGameCleared();
     if (btnEndless) btnEndless.style.display = unlocked ? 'block' : 'none';
+    if (btnGallery) btnGallery.style.display = unlocked ? 'block' : 'none';
     if (endlessRecordHint) {
       if (unlocked && (world.endlessBestFloor || 0) > 0) {
         endlessRecordHint.style.display = 'block';
@@ -592,6 +594,95 @@
   if (btnEndless) {
     btnEndless.onclick = () => startEndlessMode(1);
   }
+
+  // ===== POST-CLEAR GALLERY (Artworks & Sound Test) =====
+  const galleryModal = document.getElementById('gallery-modal');
+  const GALLERY_ARTS = [
+    { src: 'assets/title_bg.jpg', title: 'MONO BRAID — 単一の聖紐', desc: 'タイトルアート' },
+    { src: 'assets/clear_stage1.jpg', title: 'Stage 1《朽ちた鐘楼聖堂》', desc: '鐘守の双尾を祭壇へ捧げる' },
+    { src: 'assets/clear_stage2.jpg', title: 'Stage 2《水没せし洗礼神殿》', desc: '溺死聖母の双尾を捧げる' },
+    { src: 'assets/clear_stage3.jpg', title: 'Stage 3《風化の砂漠神殿》', desc: '砂織預言者の奉納' },
+    { src: 'assets/ending_wrath.jpg', title: 'ポニーテールの女神の天罰', desc: 'ツインテール教団を焼き払う聖なる雷光' },
+    { src: 'assets/clear_stage4.jpg', title: 'Stage 4《凍てつく贖罪の雪神殿》', desc: '幾百年ぶりかの朝日 — 最終エンディング' }
+  ];
+  const GALLERY_BGMS = [
+    { id: 'title', mode: 'title', theme: 'cathedral', title: 'Lux in Tenebris (Title)', sub: 'TOP画面テーマ' },
+    { id: 'boss1', mode: 'boss', theme: 'cathedral', title: 'Lux in Tenebris', sub: 'Stage 1《鐘守の双尾司祭》' },
+    { id: 'boss2', mode: 'boss', theme: 'water', title: 'Sub Undis', sub: 'Stage 2《溺死の双尾聖母》' },
+    { id: 'boss3', mode: 'boss', theme: 'desert', title: 'Sol Crudelis', sub: 'Stage 3《砂織の双尾預言者》' },
+    { id: 'boss4', mode: 'boss', theme: 'snow', title: 'Frigus Aeternum', sub: 'Stage 4《白銀の双尾教皇》' },
+    { id: 'ending', mode: 'ending', theme: 'cathedral', title: 'Rest in Peace Beneath the Ash', sub: 'エンディングテーマ' }
+  ];
+  let galArtIdx = 0;
+  let galPlayingBgmId = 'title';
+
+  function renderGalleryArt() {
+    const a = GALLERY_ARTS[galArtIdx];
+    document.getElementById('gal-img').src = a.src;
+    document.getElementById('gal-cap').textContent = `${galArtIdx + 1} / ${GALLERY_ARTS.length}　${a.title}`;
+    document.getElementById('gal-desc').textContent = a.desc;
+  }
+
+  function renderGalleryBgms() {
+    const list = document.getElementById('gal-bgm-list');
+    list.innerHTML = '';
+    for (const tr of GALLERY_BGMS) {
+      const btn = document.createElement('button');
+      const isPlaying = galPlayingBgmId === tr.id;
+      btn.className = 'bgm-item' + (isPlaying ? ' playing' : '');
+      btn.innerHTML = `<div>${tr.title}<small>${tr.sub}</small></div><span>${isPlaying ? '▶ 再生中' : '♪ 再生'}</span>`;
+      btn.onclick = () => {
+        audio.init();
+        galPlayingBgmId = tr.id;
+        audio.setBgm(tr.mode, tr.theme);
+        renderGalleryBgms();
+      };
+      list.appendChild(btn);
+    }
+  }
+
+  function openGallery() {
+    audio.init();
+    modalOpen = true;
+    renderGalleryArt();
+    renderGalleryBgms();
+    galleryModal.classList.add('open');
+  }
+
+  if (btnGallery) btnGallery.onclick = () => openGallery();
+  document.getElementById('gal-tab-art').onclick = () => {
+    document.getElementById('gal-tab-art').classList.add('active');
+    document.getElementById('gal-tab-bgm').classList.remove('active');
+    document.getElementById('gal-pane-art').style.display = 'block';
+    document.getElementById('gal-pane-bgm').style.display = 'none';
+  };
+  document.getElementById('gal-tab-bgm').onclick = () => {
+    document.getElementById('gal-tab-bgm').classList.add('active');
+    document.getElementById('gal-tab-art').classList.remove('active');
+    document.getElementById('gal-pane-bgm').style.display = 'block';
+    document.getElementById('gal-pane-art').style.display = 'none';
+    renderGalleryBgms();
+  };
+  document.getElementById('gal-prev').onclick = () => {
+    galArtIdx = (galArtIdx - 1 + GALLERY_ARTS.length) % GALLERY_ARTS.length;
+    renderGalleryArt();
+  };
+  document.getElementById('gal-next').onclick = () => {
+    galArtIdx = (galArtIdx + 1) % GALLERY_ARTS.length;
+    renderGalleryArt();
+  };
+  document.getElementById('gal-play-ending').onclick = () => {
+    galleryModal.classList.remove('open');
+    titleOpen = false;
+    titleScreen.classList.add('hidden');
+    playDivineRetributionCutscene();
+  };
+  document.getElementById('gal-close').onclick = () => {
+    galleryModal.classList.remove('open');
+    modalOpen = false;
+    galPlayingBgmId = 'title';
+    audio.setBgm('title');
+  };
 
   document.getElementById('btn-mute').onclick = e => {
     audio.setMuted(!audio.muted);
