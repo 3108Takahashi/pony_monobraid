@@ -144,17 +144,14 @@
   .title-art {
     position: absolute; inset: 0; pointer-events: none; overflow: hidden;
   }
-  .title-art-boss {
-    position: absolute; top: 10%; left: 50%; transform: translateX(-50%);
-    height: 54%; opacity: 0.24; filter: blur(0.6px) contrast(1.2) saturate(0.8);
-  }
-  .title-art-sister {
-    position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%);
-    height: 44%; opacity: 0.92; filter: drop-shadow(0 12px 24px #000);
+  .title-art-bg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: center 42%;
+    opacity: 0.46; filter: contrast(1.12) saturate(0.72) brightness(0.8);
   }
   .title-art-vignette {
     position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(6,4,9,0.78) 0%, rgba(6,4,9,0.18) 42%, rgba(6,4,9,0.88) 82%, #050407 100%);
+    background: linear-gradient(180deg, rgba(6,4,9,0.82) 0%, rgba(6,4,9,0.22) 38%, rgba(6,4,9,0.34) 64%, rgba(6,4,9,0.92) 86%, #050407 100%);
   }
   .title-head, .title-actions, .title-quote { position: relative; z-index: 2; }
   .title-eyebrow {
@@ -283,8 +280,7 @@
 
   <div id="title-screen">
     <div class="title-art">
-      <img class="title-art-boss" src="assets/boss_priestess.png" alt="">
-      <img class="title-art-sister" src="assets/sister_idle.png" alt="">
+      <img class="title-art-bg" src="assets/title_bg.jpg" alt="">
       <div class="title-art-vignette"></div>
       <canvas id="title-ash" width="240" height="384" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
     </div>
