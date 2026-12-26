@@ -1986,7 +1986,7 @@
     for (let i = poisonClouds.length - 1; i >= 0; i--) {
       const c = poisonClouds[i];
       c.life -= dt;
-      if (player.state !== 'dead' && !c.hitPlayer && Math.hypot(player.x - c.x, player.y - c.y) < c.r + player.r) {
+      if (player.state !== 'dead' && player.inv <= 0 && !c.hitPlayer && Math.hypot(player.x - c.x, player.y - c.y) < c.r + player.r) {
         c.hitPlayer = true;
         if (player.poisonTimer <= 0 || player.poisonLevel === 0) {
           player.poisonLevel = 1;
