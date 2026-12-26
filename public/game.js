@@ -81,6 +81,7 @@
   let poisonClouds = [];
   let sandTraps = [];    // Stage 3 Boss sand-thread binding snares
   let trapTimers = [];
+  let spikeTimers = [];  // Floor pop-up iron spike traps
   let particles = [];
   let dmgNums = [];
   let bossLocked = false;
@@ -208,6 +209,7 @@
     particles = [];
     activeEnemies = [];
     trapTimers = (room.traps || []).map(tr => ({ ...tr, timer: tr.offset || 0 }));
+    spikeTimers = (room.spikes || []).map(sp => ({ ...sp, timer: sp.offset || 0, active: false, warn: false, enemyHitCd: {} }));
 
     document.getElementById('room-toast').textContent = endless.active
       ? `地下隠れ家 B${endless.floor}F｜${room.name}`
@@ -1636,13 +1638,45 @@
       }
     }
 
+    // 1.5. Floor Pop-Up Iron Spike Traps
+    for (const sp of spikeTimers) {
+      sp.timer += dt;
+      const cyc = sp.timer % sp.interval;
+      const wasActive = sp.active;
+      sp.active = cyc >= (sp.interval - sp.activeDur);
+      sp.warn = !sp.active && cyc >= (sp.interval - sp.activeDur - 0.55);
+      if (!wasActive && sp.active) {
+        audio.playNoise(0.08, 1350, 0.14);
+      }
+      for (const id of Object.keys(sp.enemyHitCd)) {
+        sp.enemyHitCd[id] -= dt;
+        if (sp.enemyHitCd[id] <= 0) delete sp.enemyHitCd[id];
+      }
+      if (sp.active) {
+        if (player.state !== 'dead' && player.x > sp.x + 2 && player.x < sp.x + sp.w - 2 && player.y > sp.y + 2 && player.y < sp.y + sp.h - 2) {
+          damagePlayer(16);
+        }
+        // Enemies lured onto active spikes also take damage!
+        for (const en of activeEnemies) {
+          if (en.hp <= 0 || en.boss || sp.enemyHitCd[en.id]) continue;
+          if (en.x > sp.x + 2 && en.x < sp.x + sp.w - 2 && en.y > sp.y + 2 && en.y < sp.y + sp.h - 2) {
+            en.hp -= 12; en.flash = 0.12;
+            sp.enemyHitCd[en.id] = 0.65;
+            burst(en.x, en.y, PAL.crimson3, 5, 40);
+            dmgNums.push({ x: en.x, y: en.y - 14, vy: -22, text: '-12', life: 0.55, col: PAL.crimson4 });
+            if (en.hp <= 0) handleEnemyDeath(en);
+          }
+        }
+      }
+    }
+
     // 2. Lingering Poison Clouds
     for (let i = poisonClouds.length - 1; i >= 0; i--) {
       const c = poisonClouds[i];
       c.life -= dt;
       if (player.state !== 'dead' && Math.hypot(player.x - c.x, player.y - c.y) < c.r + player.r) {
         if (player.poisonTimer <= 0) {
-          showToast('毒に侵された！徐々にHPが減る（祠で治療可）', 2.4);
+          showToast('毒に侵された！（しばらくすると自然治癒）', 2.4);
         }
         player.poisonTimer = Math.max(player.poisonTimer, 7.0);
       }
@@ -1803,7 +1837,7 @@
 
     const sp = stProg();
     let kHtml = '';
-    if (player.poisonTimer > 0) kHtml += '<span class="key-badge" style="border-color:#63a845;color:#9ef078;">毒</span>';
+    if (player.poisonTimer > 0) kHtml += `<span class="key-badge" style="border-color:#63a845;color:#9ef078;">毒 ${Math.ceil(player.poisonTimer)}s</span>`;
     if (endless.active) {
       kHtml += `<span class="key-badge" style="border-color:#b82538;color:#f4c0c6;">B${endless.floor}F</span>`;
       kHtml += `<span class="key-badge" style="border-color:#dec285;color:#f2dfb0;">殲滅 ${endless.kills}</span>`;
@@ -1873,6 +1907,38 @@
 
     // Stage terrain zones (Water / Deep Sand / Slippery Ice)
     drawZones(ctx, room.zones, time);
+
+    // Floor Pop-Up Iron Spike Traps
+    for (const sp of spikeTimers) {
+      const sx = Math.round(sp.x * S), sy = Math.round(sp.y * S);
+      const sw = Math.round(sp.w * S), sh = Math.round(sp.h * S);
+      // Dark iron floor grate base
+      px(ctx, sx, sy, sw, sh, PAL.ink);
+      px(ctx, sx + 2, sy + 2, sw - 4, sh - 4, sp.warn ? '#362328' : '#25212b');
+      px(ctx, sx + 4, sy + 4, sw - 8, sh - 8, '#17141c');
+      // 3x3 spike sockets & protruding steel spikes
+      const cols = 3, rows = 3;
+      const cellW = (sw - 12) / cols, cellH = (sh - 12) / rows;
+      for (let ry = 0; ry < rows; ry++) {
+        for (let rx = 0; rx < cols; rx++) {
+          const hx = Math.round(sx + 6 + rx * cellW + cellW / 2);
+          const hy = Math.round(sy + 6 + ry * cellH + cellH / 2);
+          px(ctx, hx - 3, hy - 3, 6, 6, '#08060c');
+          if (sp.warn) {
+            // Telegraph glint + emerging spike tips
+            px(ctx, hx - 2, hy - 2, 4, 4, '#c2515c');
+            px(ctx, hx - 1, hy - 3, 2, 3, PAL.gold3);
+          } else if (sp.active) {
+            // Fully thrust iron spikes with crimson-stained tips
+            px(ctx, hx - 4, hy + 1, 8, 3, 'rgba(0,0,0,0.6)');
+            px(ctx, hx - 3, hy - 4, 6, 7, PAL.stone4);
+            px(ctx, hx - 2, hy - 10, 4, 12, PAL.bone2);
+            px(ctx, hx - 1, hy - 13, 2, 5, PAL.crimson4);
+            px(ctx, hx, hy - 14, 1, 3, '#fff');
+          }
+        }
+      }
+    }
 
     // Doors
     drawDoor(room.doors.n, 'n');

@@ -74,6 +74,7 @@ window.StageData = (() => {
         sw: def.sw || null,
         lore: def.lore || null,
         traps: def.traps || [],
+        spikes: def.spikes || [],
         enemies: def.enemies || [],
         isBossRoom: !!def.isBossRoom
       };
@@ -95,6 +96,7 @@ window.StageData = (() => {
     add(1, 3, {
       name: '崩れた南回廊', carpet: 'h', doors: { e: 'open', w: 'open', n: 'open' },
       traps: [{ side: 'n', pos: 80, interval: 2.6, offset: 0.4 }, { side: 'n', pos: 160, interval: 2.6, offset: 1.7 }],
+      spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 3.1, activeDur: 0.9, offset: 0.5 }],
       pews: [{ x: 46, y: 122, w: 48, h: 14 }, { x: 146, y: 122, w: 48, h: 14 }, { x: 46, y: 256, w: 48, h: 14 }, { x: 146, y: 256, w: 48, h: 14 }],
       enemies: [{ kind: 'cultist', x: 85, y: 188 }, { kind: 'cultist', x: 158, y: 210 }]
     });
@@ -123,6 +125,10 @@ window.StageData = (() => {
     add(1, 2, {
       name: '灰の身廊・西', doors: { s: 'open', e: 'open', n: 'open' },
       pillars: [{ x: 111, y: 120, w: 18, h: 18 }, { x: 111, y: 248, w: 18, h: 18 }],
+      spikes: [
+        { x: 52, y: 174, w: 36, h: 36, interval: 2.9, activeDur: 0.9, offset: 0.0 },
+        { x: 152, y: 174, w: 36, h: 36, interval: 2.9, activeDur: 0.9, offset: 1.45 }
+      ],
       enemies: [{ kind: 'cultist', x: 76, y: 188 }, { kind: 'crawler', x: 164, y: 192 }]
     });
     add(2, 2, {
@@ -165,6 +171,7 @@ window.StageData = (() => {
     add(3, 1, {
       name: '東の鐘楼回廊', carpet: 'cross', doors: { w: 'open', s: 'open', e: 'open', n: 'switch' },
       pillars: [{ x: 52, y: 112, w: 18, h: 18 }, { x: 170, y: 112, w: 18, h: 18 }, { x: 52, y: 256, w: 18, h: 18 }, { x: 170, y: 256, w: 18, h: 18 }],
+      spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.8, activeDur: 0.95, offset: 0.9 }],
       enemies: [{ kind: 'cultist', x: 96, y: 188 }, { kind: 'acolyte', x: 152, y: 188 }]
     });
     add(4, 1, {
@@ -220,6 +227,7 @@ window.StageData = (() => {
       name: cfg.names[1], carpet: 'h', doors: { e: 'open', w: 'open', n: 'open' },
       zones: [z(56, 152, 128, 76)],
       traps: [{ side: 'n', pos: 84, interval: 2.3, offset: 0.3 }, { side: 's', pos: 156, interval: 2.3, offset: 1.4 }],
+      spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.8, activeDur: 0.95, offset: 0.6 }],
       pillars: [{ x: 48, y: 108, w: 18, h: 18 }, { x: 174, y: 252, w: 18, h: 18 }],
       enemies: [{ kind: 'cultist', x: 84, y: 188 }, { kind: 'poisoner', x: 156, y: 204 }]
     });
@@ -267,6 +275,10 @@ window.StageData = (() => {
       name: cfg.names[8], carpet: 'v', doors: { s: 'open', e: 'open', n: 'open' },
       zones: [z(52, 150, 136, 84)],
       traps: [{ side: 'w', pos: 130, interval: 2.1, offset: 0.2 }, { side: 'w', pos: 256, interval: 2.1, offset: 1.2 }],
+      spikes: [
+        { x: 102, y: 122, w: 36, h: 36, interval: 2.7, activeDur: 0.95, offset: 0.0 },
+        { x: 102, y: 226, w: 36, h: 36, interval: 2.7, activeDur: 0.95, offset: 1.35 }
+      ],
       pillars: [{ x: 52, y: 108, w: 18, h: 18 }, { x: 170, y: 252, w: 18, h: 18 }],
       enemies: [{ kind: 'cultist', x: 120, y: 192 }, { kind: 'poisoner', x: 120, y: 120 }]
     });
@@ -288,6 +300,7 @@ window.StageData = (() => {
       name: cfg.names[11], carpet: 'h', doors: { w: 'open', s: 'open', e: 'open' },
       zones: [z(54, 136, 132, 112)],
       traps: [{ side: 'n', pos: 120, interval: 2.0, offset: 0.4 }],
+      spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.6, activeDur: 0.95, offset: 0.8 }],
       pillars: [{ x: 74, y: 104, w: 18, h: 18 }, { x: 148, y: 262, w: 18, h: 18 }],
       enemies: [{ kind: 'crawler', x: 120, y: 154 }, { kind: 'poisoner', x: 120, y: 236 }]
     });
@@ -590,6 +603,21 @@ window.StageData = (() => {
           }
         }
 
+        // Floor spike traps (pop up at regular intervals!)
+        const spikes = [];
+        if (!isStart && !isStair && Math.random() < Math.min(0.48, 0.24 + f * 0.04)) {
+          const spInt = Math.max(2.1, 2.9 - f * 0.08);
+          const cands = [
+            { x: 102, y: 174, w: 36, h: 36 },
+            { x: 56, y: 174, w: 36, h: 36 },
+            { x: 148, y: 174, w: 36, h: 36 },
+            { x: 102, y: 120, w: 36, h: 36 },
+            { x: 102, y: 232, w: 36, h: 36 }
+          ].filter(c => !overlapsSolid(c.x + c.w / 2, c.y + c.h / 2, solids));
+          const pick = shuffle(cands).slice(0, f >= 3 ? 2 : 1);
+          pick.forEach((c, idx) => spikes.push({ ...c, interval: spInt, activeDur: 0.95, offset: idx * (spInt * 0.5) }));
+        }
+
         // Dense cultist enemy packs — more enemies on every floor!
         const enemies = [];
         if (!isStart) {
@@ -632,6 +660,7 @@ window.StageData = (() => {
           sw: null,
           lore: null,
           traps,
+          spikes,
           enemies,
           stairs: isStair ? { x: 120, y: 112 } : null,
           isBossRoom: isStair && f % 3 === 0
