@@ -19,7 +19,11 @@ window.Sprites = (() => {
     ['enemy_cultist', 'assets/enemy_cultist.png'],
     ['enemy_crawler', 'assets/enemy_crawler.png'],
     ['enemy_acolyte', 'assets/enemy_acolyte.png'],
-    ['boss_priestess', 'assets/boss_priestess.png']
+    ['boss_priestess', 'assets/boss_priestess.png'],
+    ['boss_water', 'assets/boss_water.png'],
+    ['boss_desert', 'assets/boss_desert.png'],
+    ['boss_snow', 'assets/boss_snow.png'],
+    ['shrine_statue', 'assets/shrine_statue.png']
   ];
   for (const [key, src] of assetList) {
     const im = new Image();
@@ -445,7 +449,8 @@ window.Sprites = (() => {
     ctx.ellipse(cx, cy + (en.boss ? 18 : 10), en.boss ? 34 : 18, en.boss ? 12 : 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const spriteKey = en.boss ? 'boss_priestess'
+    const spriteKey = en.boss
+      ? (en.stageTheme === 'water' ? 'boss_water' : en.stageTheme === 'desert' ? 'boss_desert' : en.stageTheme === 'snow' ? 'boss_snow' : 'boss_priestess')
       : en.kind === 'crawler' ? 'enemy_crawler'
       : en.kind === 'acolyte' ? 'enemy_acolyte'
       : 'enemy_cultist';
@@ -484,9 +489,6 @@ window.Sprites = (() => {
       ctx.scale(flipX * attackScale, attackScale);
       if (flash) ctx.filter = 'brightness(2.8) saturate(0.2)';
       else if (en.kind === 'poisoner') ctx.filter = 'hue-rotate(92deg) saturate(1.35) brightness(0.95)';
-      else if (en.boss && en.stageTheme === 'water') ctx.filter = 'hue-rotate(175deg) saturate(1.15) brightness(0.92)';
-      else if (en.boss && en.stageTheme === 'desert') ctx.filter = 'hue-rotate(32deg) sepia(0.35) saturate(1.2)';
-      else if (en.boss && en.stageTheme === 'snow') ctx.filter = 'hue-rotate(195deg) saturate(0.45) brightness(1.22)';
       ctx.drawImage(im, -w / 2, -targetH, w, targetH);
       ctx.restore();
     } else {
@@ -499,72 +501,34 @@ window.Sprites = (() => {
     }
   }
 
-  // ===== FINE-PIXEL DECADENT PONYTAIL GODDESS SHRINE (~56x76 fine px!) =====
+  // ===== HAND-PAINTED PONYTAIL GODDESS SHRINE STATUE =====
   function drawShrine(ctx, wx, wy, time, isActive) {
     const cx = Math.round(wx * S);
     const cy = Math.round(wy * S);
 
-    // Soft eerie pale-gold aura
-    const r = 48 + Math.sin(time * 2.5) * 4;
-    const grad = ctx.createRadialGradient(cx, cy - 10, 4, cx, cy - 10, r);
-    grad.addColorStop(0, isActive ? 'rgba(222, 194, 133, 0.28)' : 'rgba(173, 141, 82, 0.15)');
-    grad.addColorStop(1, 'rgba(173, 141, 82, 0)');
+    // Warm sacred candlelight halo
+    const r = 56 + Math.sin(time * 2.5) * 5;
+    const grad = ctx.createRadialGradient(cx, cy - 18, 4, cx, cy - 18, r);
+    grad.addColorStop(0, isActive ? 'rgba(235, 205, 140, 0.34)' : 'rgba(184, 151, 88, 0.20)');
+    grad.addColorStop(1, 'rgba(184, 151, 88, 0)');
     ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.arc(cx, cy - 10, r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy - 18, r, 0, Math.PI * 2); ctx.fill();
 
-    // Stepped Octagonal Stone Dais
-    px(ctx, cx - 28, cy - 4, 56, 24, PAL.ink);
-    px(ctx, cx - 26, cy - 6, 52, 22, PAL.stone2);
-    px(ctx, cx - 22, cy - 9, 44, 20, PAL.stone3);
-    px(ctx, cx - 20, cy - 8, 40, 16, PAL.stone4);
-    px(ctx, cx - 18, cy - 6, 36, 12, PAL.stone2);
-    // Gold inlaid altar rim
-    px(ctx, cx - 18, cy - 6, 36, 2, PAL.gold1);
-    px(ctx, cx - 16, cy - 5, 32, 1, PAL.gold3);
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.52)';
+    ctx.beginPath(); ctx.ellipse(cx, cy + 16, 30, 11, 0, 0, Math.PI * 2); ctx.fill();
 
-    // Marble Pedestal
-    px(ctx, cx - 13, cy - 18, 26, 16, PAL.ink);
-    px(ctx, cx - 12, cy - 17, 24, 14, PAL.bone0);
-    px(ctx, cx - 10, cy - 16, 20, 12, PAL.bone1);
-    px(ctx, cx - 8, cy - 15, 16, 2, PAL.bone3);
-
-    // Towering Decayed Ponytail Goddess Marble Statue
-    // Draped marble robes
-    px(ctx, cx - 11, cy - 42, 22, 26, PAL.ink);
-    px(ctx, cx - 10, cy - 41, 20, 24, PAL.bone1);
-    px(ctx, cx - 8, cy - 40, 16, 22, PAL.bone2);
-    px(ctx, cx - 6, cy - 38, 4, 19, PAL.bone3);
-    px(ctx, cx + 1, cy - 38, 4, 19, PAL.bone3);
-    px(ctx, cx - 2, cy - 36, 3, 18, PAL.bone0); // deep robe fold
-    // Weathered crack across marble chest
-    px(ctx, cx - 4, cy - 32, 6, 1, PAL.ink);
-    px(ctx, cx + 1, cy - 31, 3, 2, PAL.ink);
-    // Cold blank solemn marble head
-    px(ctx, cx - 6, cy - 54, 12, 13, PAL.ink);
-    px(ctx, cx - 5, cy - 53, 10, 11, PAL.bone2);
-    px(ctx, cx - 4, cy - 52, 8, 9, PAL.bone3);
-    px(ctx, cx - 3, cy - 49, 2, 2, PAL.bone0); // hollow stone eyes
-    px(ctx, cx + 1, cy - 49, 2, 2, PAL.bone0);
-
-    // SINGLE LONG BRAIDED GOLDEN PONYTAIL cascading from her high golden point!
-    px(ctx, cx - 2, cy - 58, 7, 4, PAL.gold2);
-    px(ctx, cx - 1, cy - 57, 5, 2, PAL.gold4);
-    px(ctx, cx + 4, cy - 56, 6, 7, PAL.gold1);
-    px(ctx, cx + 5, cy - 55, 4, 5, PAL.gold3);
-    px(ctx, cx + 8, cy - 49, 6, 10, PAL.gold1);
-    px(ctx, cx + 9, cy - 48, 4, 8, PAL.gold3);
-    px(ctx, cx + 9, cy - 39, 6, 11, PAL.gold0);
-    px(ctx, cx + 10, cy - 38, 4, 9, PAL.gold2);
-    px(ctx, cx + 8, cy - 28, 5, 9, PAL.gold0);
-    px(ctx, cx + 9, cy - 27, 3, 7, PAL.gold1);
-
-    // Dripping Wax Offering Candles with Multi-Pixel Flickering Flames
-    const flk = Math.floor(time * 9) % 2;
-    for (const [ox, oy] of [[-22, 8], [20, 8], [-16, -12], [14, -12]]) {
-      px(ctx, cx + ox, cy + oy, 4, 7, PAL.bone2);
-      px(ctx, cx + ox + 1, cy + oy, 2, 6, PAL.bone4);
-      px(ctx, cx + ox, cy + oy - 3 - flk, 4, 4, '#c76c38');
-      px(ctx, cx + ox + 1, cy + oy - 4 - flk, 2, 3, flk ? '#f5d98c' : '#e6a550');
+    if (isReady('shrine_statue')) {
+      const im = IMG.shrine_statue;
+      const targetH = 112;
+      const w = (im.naturalWidth / im.naturalHeight) * targetH;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(im, cx - w / 2, cy + 20 - targetH, w, targetH);
+      ctx.restore();
+    } else {
+      px(ctx, cx - 14, cy - 28, 28, 38, PAL.bone2);
     }
   }
 
