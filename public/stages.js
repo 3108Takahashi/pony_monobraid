@@ -20,7 +20,7 @@ window.StageData = (() => {
       ironKeyName: '錆びた鉄鍵',
       silverKeyName: '聖堂の銀鍵',
       nextTeaser: 'Stage 2《水没せし洗礼神殿》— 膝まで浸かる冷たい聖水が足を取る',
-      bossHp: 340, bossAtk: 26, bossSpd: 34, bossDrop: 120
+      bossHp: 420, bossAtk: 28, bossSpd: 36, bossDrop: 140
     },
     2: {
       id: 2,
@@ -31,7 +31,7 @@ window.StageData = (() => {
       ironKeyName: '水門の鉄鍵',
       silverKeyName: '聖水殿の銀鍵',
       nextTeaser: 'Stage 3《風化の砂漠神殿》— 深い砂と砂糸の罠が巡礼者を呑む',
-      bossHp: 440, bossAtk: 30, bossSpd: 36, bossDrop: 180
+      bossHp: 540, bossAtk: 32, bossSpd: 38, bossDrop: 210
     },
     3: {
       id: 3,
@@ -42,7 +42,7 @@ window.StageData = (() => {
       ironKeyName: '砂葬の鉄鍵',
       silverKeyName: '黄金灰の銀鍵',
       nextTeaser: 'Stage 4《凍てつく贖罪の雪神殿》— 氷床が滑る最終聖域、白銀の双尾教皇が待つ',
-      bossHp: 540, bossAtk: 34, bossSpd: 38, bossDrop: 240
+      bossHp: 660, bossAtk: 36, bossSpd: 40, bossDrop: 280
     },
     4: {
       id: 4,
@@ -53,7 +53,7 @@ window.StageData = (() => {
       ironKeyName: '凍てつく鉄鍵',
       silverKeyName: '白銀の聖鍵',
       nextTeaser: '',
-      bossHp: 680, bossAtk: 38, bossSpd: 44, bossDrop: 350
+      bossHp: 820, bossAtk: 40, bossSpd: 46, bossDrop: 400
     }
   };
 
@@ -354,7 +354,10 @@ window.StageData = (() => {
       cacheAmt: 90,
       shrineNames: ['洗礼堂の祠', '沈んだ回廊の祠', '深淵前の祠'],
       swLabels: ['水門スイッチ①', '水門スイッチ②'],
-      bossZones: [{ type: 'water', x: 34, y: 146, w: 172, h: 92 }],
+      bossZones: [
+        { type: 'water', x: 24, y: 124, w: 72, h: 144 },
+        { type: 'water', x: 144, y: 124, w: 72, h: 144 }
+      ],
       names: [
         '水没神殿・洗礼堂入口', '浸水せし南回廊', '溺者の納骨池', '東水門の前室', '涙壺の懺悔池',
         '沈んだ地下洗礼所', '湿りし西身廊', '水没せし中央聖池', '濁流の東回廊', '水底の聖歌隊席',
@@ -375,7 +378,10 @@ window.StageData = (() => {
       cacheAmt: 130,
       shrineNames: ['砂門の祠', '風化回廊の祠', '砂時計の祠'],
       swLabels: ['砂時計スイッチ①', '砂時計スイッチ②'],
-      bossZones: [{ type: 'sand', x: 38, y: 140, w: 164, h: 108 }],
+      bossZones: [
+        { type: 'sand', x: 28, y: 120, w: 184, h: 68 },
+        { type: 'sand', x: 28, y: 214, w: 184, h: 68 }
+      ],
       names: [
         '砂漠神殿・風化の砂門', '埋もれた南回廊', '乾渇の白骨室', '東砂翼の玄関', '苦行の砂懺悔室',
         '西の砂葬礼拝所', '砂塵の西身廊', '風化せし中央砂廊', '流砂の東回廊', '乾いた聖歌隊席',

@@ -63,6 +63,7 @@
   let drops = [];
   let shockwaves = [];
   let arrows = [];
+  let vacuumBlades = []; // Boss charged twin-tail vacuum crescent projectiles!
   let poisonClouds = [];
   let sandTraps = [];    // Stage 3 Boss sand-thread binding snares
   let trapTimers = [];
@@ -180,6 +181,7 @@
     drops = [];
     shockwaves = [];
     arrows = [];
+    vacuumBlades = [];
     poisonClouds = [];
     sandTraps = [];
     particles = [];
@@ -1237,7 +1239,7 @@
         en.cd -= dt;
         if (player.state !== 'dead') {
           en.ang = Math.atan2(dy, dx);
-          const atkRange = en.boss ? 58 : (en.kind === 'acolyte' ? 92 : (en.kind === 'poisoner' ? 70 : 28));
+          const atkRange = en.boss ? 128 : (en.kind === 'acolyte' ? 92 : (en.kind === 'poisoner' ? 70 : 28));
           if (dist > atkRange) {
             const sp = enraged ? en.spd * 1.25 : en.spd;
             en.x += Math.cos(en.ang) * sp * dt;
@@ -1246,18 +1248,25 @@
             en.st = 'windup'; en.t = 0;
             if (en.boss) {
               const r = Math.random();
-              if (en.stageTheme === 'water' && r < 0.36) {
-                en.pat = 'submerge'; en.windupDur = 0.88; en.submerged = true;
-              } else if (en.stageTheme === 'desert' && r < 0.38) {
-                en.pat = 'sandTrap'; en.windupDur = 0.62;
-              } else if (en.stageTheme === 'snow' && r < 0.42) {
-                en.pat = 'iceSpin'; en.windupDur = 0.55;
-              } else if (r < 0.64) {
-                en.pat = 'bell'; en.windupDur = 0.72;
-              } else if (enraged && r < 0.85) {
-                en.pat = 'pincer'; en.windupDur = 0.55;
+              // Ranged preference when far (> 62px): high chance of Charged Twin Vacuum Blades!
+              if (dist > 64 && r < 0.56) {
+                en.pat = 'vacuum'; en.windupDur = enraged ? 0.72 : 0.84;
+                audio.chargeTick(0.8);
+              } else if (en.stageTheme === 'water' && r < 0.34) {
+                en.pat = 'submerge'; en.windupDur = 0.85; en.submerged = true;
+              } else if (en.stageTheme === 'desert' && r < 0.36) {
+                en.pat = 'sandTrap'; en.windupDur = 0.60;
+              } else if (en.stageTheme === 'snow' && r < 0.40) {
+                en.pat = 'iceSpin'; en.windupDur = 0.52;
+              } else if (r < 0.58) {
+                en.pat = 'vacuum'; en.windupDur = enraged ? 0.72 : 0.84;
+                audio.chargeTick(0.8);
+              } else if (r < 0.78) {
+                en.pat = 'bell'; en.windupDur = 0.70;
+              } else if (enraged && r < 0.92) {
+                en.pat = 'pincer'; en.windupDur = 0.50;
               } else {
-                en.pat = 'whip'; en.windupDur = 0.58;
+                en.pat = 'whip'; en.windupDur = 0.54;
               }
             } else if (en.kind === 'acolyte') {
               en.pat = 'bell'; en.windupDur = 0.75;
@@ -1270,6 +1279,18 @@
         }
       } else if (en.st === 'windup') {
         en.t += dt;
+        // Boss tracks player slightly during vacuum blade charge-up!
+        if (en.pat === 'vacuum') {
+          en.ang = Math.atan2(player.y - en.y, player.x - en.x);
+          if (Math.random() < dt * 16) {
+            const ca = Math.random() * Math.PI * 2;
+            particles.push({
+              x: en.x + Math.cos(ca) * 20, y: en.y - 6 + Math.sin(ca) * 20,
+              vx: -Math.cos(ca) * 45, vy: -Math.sin(ca) * 45,
+              life: 0.28, col: en.stageTheme === 'snow' ? '#c3e8ff' : en.stageTheme === 'water' ? '#7bd0e6' : PAL.crimson4
+            });
+          }
+        }
         // Stage 2 Drowned Mother glides underwater toward player while submerged!
         if (en.pat === 'submerge') {
           const sa = Math.atan2(player.y - en.y, player.x - en.x);
@@ -1278,7 +1299,21 @@
         }
         if (en.t >= en.windupDur) {
           en.st = 'attack'; en.t = 0;
-          if (en.pat === 'submerge') {
+          if (en.pat === 'vacuum') {
+            // Unleash Twin-Tail Vacuum Blades! (2-spread normally, 3-fan in Phase 2 or Stage 4!)
+            audio.spinAttack();
+            const spreads = (enraged || en.stageTheme === 'snow') ? [-0.28, 0, 0.28] : [-0.17, 0.17];
+            const bSpd = en.stageTheme === 'snow' ? 168 : 148;
+            for (const spA of spreads) {
+              const a = en.ang + spA;
+              vacuumBlades.push({
+                x: en.x + Math.cos(a) * 14, y: en.y + Math.sin(a) * 14,
+                vx: Math.cos(a) * bSpd, vy: Math.sin(a) * bSpd,
+                ang: a, atk: Math.round(en.atk * 0.9), life: 2.2, theme: en.stageTheme
+              });
+            }
+            burst(en.x, en.y, PAL.crimson3, 12, 65);
+          } else if (en.pat === 'submerge') {
             en.submerged = false;
             audio.severTail();
             burst(en.x, en.y, '#7bd0e6', 16, 75);
@@ -1340,7 +1375,7 @@
         const dur = (en.pat === 'pincer' || en.pat === 'iceSpin') ? 0.48 : 0.28;
         if (en.t >= dur) {
           en.st = 'idle';
-          en.cd = en.boss ? (en.pat === 'pincer' ? 1.15 : (enraged ? 0.85 : 1.1)) : 1.25;
+          en.cd = en.boss ? (en.pat === 'pincer' ? 0.95 : (enraged ? 0.72 : 0.96)) : 1.25;
         }
       }
 
@@ -1432,6 +1467,29 @@
         }
       }
       if (st.life <= 0) sandTraps.splice(i, 1);
+    }
+
+    // 4. Boss Twin-Tail Vacuum Blades (blocked by pillars/walls, dodgeable with i-frames!)
+    for (let i = vacuumBlades.length - 1; i >= 0; i--) {
+      const b = vacuumBlades[i];
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      let hitSolid = b.life <= 0 || b.x < WALL || b.x > RW - WALL || b.y < WALL || b.y > RH - WALL;
+      if (!hitSolid) {
+        for (const o of obstacles) {
+          if (b.x > o.x && b.x < o.x + o.w && b.y > o.y && b.y < o.y + o.h) {
+            hitSolid = true; break;
+          }
+        }
+      }
+      if (hitSolid) {
+        burst(b.x, b.y, PAL.crimson3, 6, 45);
+        vacuumBlades.splice(i, 1);
+        continue;
+      }
+      if (player.state !== 'dead' && Math.hypot(player.x - b.x, player.y - b.y) < player.r + 9) {
+        damagePlayer(b.atk);
+        vacuumBlades.splice(i, 1);
+      }
     }
   }
 
@@ -1785,6 +1843,20 @@
       grad.addColorStop(1, 'rgba(30, 60, 28, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Boss Twin-Tail Vacuum Blades (curving luminous crescent energy slashes!)
+    for (const b of vacuumBlades) {
+      ctx.save();
+      ctx.translate(b.x * S, b.y * S);
+      ctx.rotate(b.ang);
+      const outerCol = b.theme === 'snow' ? '#89c4f4' : b.theme === 'water' ? '#5bb8d4' : b.theme === 'desert' ? '#d4a259' : PAL.crimson3;
+      const innerCol = b.theme === 'snow' ? '#eef8ff' : PAL.gold4;
+      ctx.strokeStyle = outerCol; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(-4, 0, 18, -0.95, 0.95); ctx.stroke();
+      ctx.strokeStyle = innerCol; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(-2, 0, 18, -0.75, 0.75); ctx.stroke();
+      ctx.restore();
     }
 
     // Wall Trap Arrows
