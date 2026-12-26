@@ -448,19 +448,28 @@
       introNotice.querySelector('.notice-body').innerHTML = '<b>ツインテール教団の地下隠れ家（無限殲滅モード）</b><br>ランダム20画面・セーブ不可の地下迷宮へ潜ります。';
       introNotice.querySelector('.notice-tap').textContent = 'タップして地下隠れ家へ潜る';
     }
-    introNotice.addEventListener('pointerdown', () => {
-      audio.init();
+    let introDismissed = false;
+    const dismissIntro = () => {
+      if (introDismissed) return;
+      introDismissed = true;
       introNotice.classList.add('hidden');
       if (isEndingPreview) {
+        audio.unlockFromGesture();
         titleOpen = false;
         titleScreen.classList.add('hidden');
         playDivineRetributionCutscene();
       } else if (isEndlessPreview) {
+        audio.unlockFromGesture();
         startEndlessMode(1);
       } else {
-        audio.setBgm('title');
+        audio.unlockFromGesture('title');
       }
-    }, { once: true });
+    };
+    // Use `click` (and `touchend` fallback) so iOS Safari & Android Chrome treat it as a valid media-playback user gesture!
+    introNotice.addEventListener('click', dismissIntro);
+    // Belt-and-suspenders: if any mobile browser ever suspended BGM, resume on next tap
+    window.addEventListener('click', () => audio.retryBgmIfPaused(), { passive: true });
+    window.addEventListener('touchend', () => audio.retryBgmIfPaused(), { passive: true });
   }
 
   // Title / TOP Screen hooks

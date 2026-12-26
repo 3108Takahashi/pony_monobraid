@@ -3,57 +3,72 @@ class DarkAudio {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.bgmMode = 'none'; // 'none' | 'title' | 'explore' | 'boss'
+    this.bgmMode = 'none'; // 'none' | 'title' | 'explore' | 'boss' | 'ending'
     this.bgmTimer = null;
     this.bgmStep = 0;
-    this.bossTracks = {};
     this.bossTheme = 'cathedral';
-    this.titleTrack = null;
-    this.endingTrack = null;
+    // Single reusable HTMLAudioElement: unlocking it once on user click allows
+    // seamless src switching (title -> boss1..4 -> ending) on iOS Safari & Android Chrome!
+    this.bgmEl = null;
+    this.bgmSrc = '';
+    this.unlocked = false;
   }
 
-  ensureEndingTrack() {
-    if (!this.endingTrack) {
-      this.endingTrack = new Audio('assets/ending_bgm.mp3');
-      this.endingTrack.loop = true;
-      this.endingTrack.volume = 0.55;
-      this.endingTrack.preload = 'auto';
+  ensureBgmEl() {
+    if (!this.bgmEl) {
+      const el = new Audio();
+      el.loop = true;
+      el.volume = 0.55;
+      el.preload = 'auto';
+      el.playsInline = true;
+      el.setAttribute('playsinline', '');
+      this.bgmEl = el;
     }
-    return this.endingTrack;
+    return this.bgmEl;
   }
 
-  ensureTitleTrack() {
-    if (!this.titleTrack) {
-      this.titleTrack = new Audio('assets/title_bgm.mp3');
-      this.titleTrack.loop = true;
-      this.titleTrack.volume = 0.55;
-      this.titleTrack.preload = 'auto';
-    }
-    return this.titleTrack;
-  }
-
-  ensureBossTrack(theme = 'cathedral') {
-    const key = ({ cathedral: 'cathedral', water: 'water', desert: 'desert', snow: 'snow' })[theme] || 'cathedral';
-    if (!this.bossTracks[key]) {
-      const src = {
+  getTrackSrc(mode, theme = 'cathedral') {
+    if (mode === 'title') return 'assets/title_bgm.mp3';
+    if (mode === 'ending') return 'assets/ending_bgm.mp3';
+    if (mode === 'boss') {
+      return ({
         cathedral: 'assets/boss_bgm.mp3',
         water: 'assets/boss_bgm2.mp3',
         desert: 'assets/boss_bgm3.mp3',
         snow: 'assets/boss_bgm4.mp3'
-      }[key];
-      const tr = new Audio(src);
-      tr.loop = true;
-      tr.volume = 0.55;
-      tr.preload = 'auto';
-      this.bossTracks[key] = tr;
+      })[theme] || 'assets/boss_bgm.mp3';
     }
-    return this.bossTracks[key];
+    return '';
   }
 
-  stopAllBossTracks() {
-    for (const k of Object.keys(this.bossTracks)) {
-      this.bossTracks[k].pause();
-      this.bossTracks[k].currentTime = 0;
+  // Must be called synchronously inside a mobile `click` / `touchend` gesture
+  unlockFromGesture(initialMode = null, theme = 'cathedral') {
+    this.init();
+    const el = this.ensureBgmEl();
+    this.unlocked = true;
+    if (initialMode && (initialMode === 'title' || initialMode === 'boss' || initialMode === 'ending')) {
+      this.setBgm(initialMode, theme);
+      return;
+    }
+    // Prime the audio element silently inside the user gesture so later automatic
+    // transitions (boss room entry / ending modal) are allowed on iOS Safari.
+    if (!this.bgmSrc) {
+      el.src = 'assets/title_bgm.mp3';
+      this.bgmSrc = 'assets/title_bgm.mp3';
+      el.muted = true;
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => { el.pause(); el.currentTime = 0; el.muted = this.muted; }).catch(() => { el.muted = this.muted; });
+      } else {
+        el.pause(); el.currentTime = 0; el.muted = this.muted;
+      }
+    }
+  }
+
+  retryBgmIfPaused() {
+    if (this.muted || !this.bgmEl) return;
+    if ((this.bgmMode === 'title' || this.bgmMode === 'boss' || this.bgmMode === 'ending') && this.bgmEl.paused) {
+      this.bgmEl.play().catch(() => {});
     }
   }
 
@@ -65,67 +80,52 @@ class DarkAudio {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    this.ensureBossTrack();
+    this.ensureBgmEl();
   }
 
   setMuted(m) {
     this.muted = m;
+    if (this.bgmEl) this.bgmEl.muted = m;
     if (m) {
       this.stopBgmTimer();
-      for (const k of Object.keys(this.bossTracks)) this.bossTracks[k].pause();
-      if (this.titleTrack) this.titleTrack.pause();
-      if (this.endingTrack) this.endingTrack.pause();
-    } else if (this.bgmMode === 'boss') {
-      this.ensureBossTrack(this.bossTheme).play().catch(() => {});
-    } else if (this.bgmMode === 'title') {
-      this.ensureTitleTrack().play().catch(() => {});
-    } else if (this.bgmMode === 'ending') {
-      this.ensureEndingTrack().play().catch(() => {});
+      if (this.bgmEl) this.bgmEl.pause();
+    } else if (this.bgmMode === 'boss' || this.bgmMode === 'title' || this.bgmMode === 'ending') {
+      this.ensureBgmEl().play().catch(() => {});
     } else if (this.bgmMode !== 'none') {
       this.startBgmLoop();
     }
   }
 
   setBgm(mode, theme = 'cathedral') {
+    const nextSrc = this.getTrackSrc(mode, theme);
     if (this.bgmMode === mode && (mode !== 'boss' || this.bossTheme === theme)) {
-      // Retry play if browser autoplay previously blocked title/ending/boss track
-      if (mode === 'title' && !this.muted && this.titleTrack && this.titleTrack.paused) {
-        this.titleTrack.play().catch(() => {});
-      } else if (mode === 'ending' && !this.muted && this.endingTrack && this.endingTrack.paused) {
-        this.endingTrack.play().catch(() => {});
-      } else if (mode === 'boss' && !this.muted) {
-        const bt = this.ensureBossTrack(this.bossTheme);
-        if (bt.paused) bt.play().catch(() => {});
+      if (nextSrc && !this.muted) {
+        const el = this.ensureBgmEl();
+        if (el.paused) el.play().catch(() => {});
       }
       return;
     }
     this.bgmMode = mode;
     this.bgmStep = 0;
+    if (mode === 'boss') this.bossTheme = theme || 'cathedral';
     this.stopBgmTimer();
-    if (mode === 'title') {
-      this.stopAllBossTracks();
-      if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
-      const track = this.ensureTitleTrack();
-      track.currentTime = 0;
-      if (!this.muted) track.play().catch(() => {});
-    } else if (mode === 'boss') {
-      if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
-      if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
-      this.stopAllBossTracks();
-      this.bossTheme = theme || 'cathedral';
-      const track = this.ensureBossTrack(this.bossTheme);
-      track.currentTime = 0;
-      if (!this.muted) track.play().catch(() => {});
-    } else if (mode === 'ending') {
-      if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
-      this.stopAllBossTracks();
-      const track = this.ensureEndingTrack();
-      track.currentTime = 0;
-      if (!this.muted) track.play().catch(() => {});
+
+    const el = this.ensureBgmEl();
+    if (nextSrc) {
+      el.muted = this.muted;
+      if (this.bgmSrc !== nextSrc) {
+        this.bgmSrc = nextSrc;
+        el.src = nextSrc;
+        el.load();
+      } else {
+        try { el.currentTime = 0; } catch {}
+      }
+      if (!this.muted) {
+        el.play().catch(() => {});
+      }
     } else {
-      if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
-      this.stopAllBossTracks();
-      if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
+      el.pause();
+      try { el.currentTime = 0; } catch {}
       if (mode !== 'none' && !this.muted) {
         this.startBgmLoop();
       }
