@@ -416,5 +416,243 @@ window.StageData = (() => {
     });
   }
 
-  return { RW, RH, WALL, DOOR_W, DOOR_H, STAGE_META, buildStageRooms };
+  // ===== ENDLESS MODE: ツインテール教団の地下隠れ家 (Random 20-room 5x4 labyrinth per floor, NO shrines!) =====
+  function buildEndlessFloor(floorNum) {
+    const f = Math.max(1, floorNum || 1);
+    const themes = ['cathedral', 'water', 'desert', 'snow'];
+    const theme = themes[(f - 1) % themes.length];
+    const rooms = {};
+    const cols = 5, rows = 4;
+
+    const randInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+    const shuffle = arr => {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+
+    // 1. Initialize 20 empty cells on 5x4 grid
+    const adj = {};
+    for (let gy = 0; gy < rows; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        adj[`${gx},${gy}`] = {};
+      }
+    }
+
+    // 2. Randomized DFS spanning tree from random start cell -> guarantees all 20 rooms connected
+    const startGx = randInt(0, cols - 1);
+    const startGy = randInt(0, rows - 1);
+    const startKey = `${startGx},${startGy}`;
+    const visited = new Set([startKey]);
+    const dirs = [
+      { d: 'n', opp: 's', dx: 0, dy: -1 },
+      { d: 's', opp: 'n', dx: 0, dy: 1 },
+      { d: 'w', opp: 'e', dx: -1, dy: 0 },
+      { d: 'e', opp: 'w', dx: 1, dy: 0 }
+    ];
+
+    function carve(gx, gy) {
+      const key = `${gx},${gy}`;
+      for (const dir of shuffle(dirs)) {
+        const nx = gx + dir.dx, ny = gy + dir.dy;
+        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+        const nkey = `${nx},${ny}`;
+        if (!visited.has(nkey)) {
+          visited.add(nkey);
+          adj[key][dir.d] = 'open';
+          adj[nkey][dir.opp] = 'open';
+          carve(nx, ny);
+        }
+      }
+    }
+    carve(startGx, startGy);
+
+    // 3. Add 6-9 extra loop doors so hideout has rich branching routes
+    const extraTarget = randInt(6, 9);
+    let added = 0;
+    for (let tries = 0; tries < 60 && added < extraTarget; tries++) {
+      const gx = randInt(0, cols - 1), gy = randInt(0, rows - 1);
+      const dir = dirs[randInt(0, dirs.length - 1)];
+      const nx = gx + dir.dx, ny = gy + dir.dy;
+      if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+      const k1 = `${gx},${gy}`, k2 = `${nx},${ny}`;
+      if (!adj[k1][dir.d]) {
+        adj[k1][dir.d] = 'open';
+        adj[k2][dir.opp] = 'open';
+        added++;
+      }
+    }
+
+    // 4. BFS from startKey to find farthest room for the Descending Staircase
+    const distMap = { [startKey]: 0 };
+    const queue = [startKey];
+    let stairKey = startKey, maxDist = -1;
+    while (queue.length) {
+      const cur = queue.shift();
+      const d0 = distMap[cur];
+      if (d0 > maxDist && cur !== startKey) { maxDist = d0; stairKey = cur; }
+      const [cx, cy] = cur.split(',').map(Number);
+      for (const dir of dirs) {
+        if (!adj[cur][dir.d]) continue;
+        const nkey = `${cx + dir.dx},${cy + dir.dy}`;
+        if (distMap[nkey] === undefined) {
+          distMap[nkey] = d0 + 1;
+          queue.push(nkey);
+        }
+      }
+    }
+
+    const roomNames = [
+      '双尾の密議室', '血髪の拷問廊', '異端の地下礼拝所', '編まれた地下牢',
+      '呪髪の貯蔵庫', '毒霧の培養室', '狂信者の宿舎', '剥落の地下回廊',
+      '双尾教の処刑場', '灰まみれの納骨廊', '暗黒の洗礼槽', '禁断の聖歌室',
+      '絡まる髪の広間', '異形の祭具庫', '深層の懺悔室', '朽ちた地下鐘楼',
+      '呪われし講堂', '双尾の練兵室', '血濡れの地下通路', '異端者の隠し部屋'
+    ];
+
+    const pillarPatterns = [
+      [{ x: 46, y: 102, w: 18, h: 18 }, { x: 176, y: 102, w: 18, h: 18 }, { x: 46, y: 262, w: 18, h: 18 }, { x: 176, y: 262, w: 18, h: 18 }],
+      [{ x: 111, y: 132, w: 18, h: 18 }, { x: 111, y: 236, w: 18, h: 18 }],
+      [{ x: 64, y: 162, w: 18, h: 18 }, { x: 158, y: 162, w: 18, h: 18 }],
+      [{ x: 52, y: 122, w: 18, h: 18 }, { x: 170, y: 244, w: 18, h: 18 }],
+      []
+    ];
+    const pewPatterns = [
+      [{ x: 44, y: 138, w: 46, h: 14 }, { x: 150, y: 138, w: 46, h: 14 }, { x: 44, y: 242, w: 46, h: 14 }, { x: 150, y: 242, w: 46, h: 14 }],
+      [{ x: 46, y: 122, w: 148, h: 14 }, { x: 46, y: 256, w: 148, h: 14 }],
+      []
+    ];
+
+    const enemySpawnSlots = [
+      { x: 76, y: 118 }, { x: 164, y: 118 }, { x: 120, y: 146 },
+      { x: 72, y: 192 }, { x: 168, y: 192 }, { x: 120, y: 204 },
+      { x: 78, y: 264 }, { x: 162, y: 264 }, { x: 120, y: 286 }
+    ];
+
+    function pickEnemyKind() {
+      const r = Math.random();
+      if (f >= 3) {
+        if (r < 0.28) return 'cultist';
+        if (r < 0.52) return 'crawler';
+        if (r < 0.78) return 'acolyte';
+        return 'poisoner';
+      }
+      if (r < 0.36) return 'cultist';
+      if (r < 0.62) return 'crawler';
+      if (r < 0.82) return 'acolyte';
+      return 'poisoner';
+    }
+
+    function overlapsSolid(x, y, solids) {
+      for (const o of solids) {
+        if (x > o.x - 10 && x < o.x + o.w + 10 && y > o.y - 10 && y < o.y + o.h + 10) return true;
+      }
+      return false;
+    }
+
+    let nameIdx = 0;
+    const shuffledNames = shuffle(roomNames);
+    for (let gy = 0; gy < rows; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        const key = `${gx},${gy}`;
+        const isStart = key === startKey;
+        const isStair = key === stairKey;
+
+        const pillars = isStart
+          ? pillarPatterns[0]
+          : isStair
+            ? pillarPatterns[0]
+            : pillarPatterns[randInt(0, pillarPatterns.length - 1)];
+        const pews = (!isStart && !isStair && pillars.length === 0 && Math.random() < 0.45)
+          ? pewPatterns[randInt(0, pewPatterns.length - 1)]
+          : [];
+        const solids = [...pillars, ...pews];
+
+        // Optional floor terrain zones matching floor theme
+        const zones = [];
+        if (!isStart && theme !== 'cathedral' && Math.random() < 0.42) {
+          zones.push({ type: theme === 'water' ? 'water' : theme === 'desert' ? 'sand' : 'ice', x: 34, y: 118, w: 172, h: 148 });
+        }
+
+        // Occasional arrow traps scaling with floor depth
+        const traps = [];
+        if (!isStart && !isStair && Math.random() < Math.min(0.45, 0.14 + f * 0.04)) {
+          const interval = Math.max(1.5, 2.5 - f * 0.08);
+          if (Math.random() < 0.5) {
+            traps.push({ side: 'n', pos: 80, interval, offset: 0.3 });
+            traps.push({ side: 'n', pos: 160, interval, offset: 1.2 });
+          } else {
+            traps.push({ side: 'w', pos: 136, interval, offset: 0.4 });
+            traps.push({ side: 'w', pos: 248, interval, offset: 1.3 });
+          }
+        }
+
+        // Dense cultist enemy packs — more enemies on every floor!
+        const enemies = [];
+        if (!isStart) {
+          const validSlots = shuffle(enemySpawnSlots.filter(s => !overlapsSolid(s.x, s.y, solids)));
+          if (isStair) {
+            const count = Math.min(validSlots.length, Math.min(8, 4 + f));
+            // Every 3rd floor includes a floor-guardian Boss Warden in the stair room!
+            if (f % 3 === 0) {
+              enemies.push({ kind: 'boss', x: 120, y: 142 });
+              for (let i = 0; i < Math.min(validSlots.length, Math.min(5, 2 + Math.floor(f / 2))); i++) {
+                enemies.push({ kind: pickEnemyKind(), x: validSlots[i].x, y: validSlots[i].y });
+              }
+            } else {
+              for (let i = 0; i < count; i++) {
+                enemies.push({ kind: pickEnemyKind(), x: validSlots[i].x, y: validSlots[i].y });
+              }
+            }
+          } else {
+            const minCnt = Math.min(6, 3 + Math.floor((f - 1) * 0.65));
+            const maxCnt = Math.min(validSlots.length, Math.min(8, minCnt + 2));
+            const count = randInt(minCnt, Math.max(minCnt, maxCnt));
+            for (let i = 0; i < count; i++) {
+              enemies.push({ kind: pickEnemyKind(), x: validSlots[i].x, y: validSlots[i].y });
+            }
+          }
+        }
+
+        rooms[key] = {
+          gx, gy, key,
+          name: isStart ? `地下隠れ家 B${f}F・降り口`
+            : isStair ? `地下隠れ家 B${f}F・深層階段`
+            : shuffledNames[nameIdx++ % shuffledNames.length],
+          carpet: isStair ? 'boss' : (Math.random() < 0.35 ? 'v' : null),
+          doors: adj[key],
+          pillars,
+          pews,
+          zones,
+          shrine: null, // NO save points in Endless Mode!
+          item: null,
+          sw: null,
+          lore: null,
+          traps,
+          enemies,
+          stairs: isStair ? { x: 120, y: 112 } : null,
+          isBossRoom: isStair && f % 3 === 0
+        };
+      }
+    }
+
+    const meta = {
+      id: 99,
+      name: `ツインテール教団の地下隠れ家 B${f}F`,
+      theme,
+      bossName: `地下隠れ家 B${f}F 教団守護者`,
+      bossTailName: '異端の双尾',
+      bossHp: Math.round(460 * (1 + (f - 1) * 0.32)),
+      bossAtk: Math.round(28 * (1 + (f - 1) * 0.18)),
+      bossSpd: Math.min(56, 38 + f * 2),
+      bossDrop: 120 + f * 40
+    };
+
+    return { rooms, startKey, stairKey, meta };
+  }
+
+  return { RW, RH, WALL, DOOR_W, DOOR_H, STAGE_META, buildStageRooms, buildEndlessFloor };
 })();

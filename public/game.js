@@ -5,7 +5,7 @@
   const mmCtx = mmCanvas.getContext('2d');
   const audio = new DarkAudio();
 
-  const { RW, RH, WALL, DOOR_W, DOOR_H, STAGE_META, buildStageRooms } = window.StageData;
+  const { RW, RH, WALL, DOOR_W, DOOR_H, STAGE_META, buildStageRooms, buildEndlessFloor } = window.StageData;
   const { S, PAL, px, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine, drawPillar, drawPew, drawSwitch, drawKey } = window.Sprites;
 
   const SAVE_KEY = 'monobraid_stage1_v1';
@@ -31,6 +31,8 @@
     deaths: 0,
     playSeconds: 0,
     clearTimeSeconds: null,
+    endlessBestFloor: 0,
+    endlessBestKills: 0,
     graceClaimedStages: {}, // { stage1: true, stage2: true, ... }
     stages: {
       1: createEmptyStageProgress(),
@@ -42,7 +44,19 @@
 
   let curStageMeta = STAGE_META[1];
   let rooms = buildStageRooms(1);
+  let endless = {
+    active: false,
+    floor: 1,
+    kills: 0,
+    visited: {},
+    clearedRooms: {},
+    stairKey: null,
+    savedCampaignPlayer: null
+  };
   function stProg() { return world.stages[world.stage]; }
+  function isGameCleared() {
+    return world.clearTimeSeconds !== null || (world.offeredCount || 0) >= 4 || !!(world.stages[4] && world.stages[4].bossTailOffered);
+  }
 
   let player = {
     roomKey: '2,3',
@@ -127,6 +141,8 @@
         world.deaths = s.world.deaths || 0;
         world.playSeconds = s.world.playSeconds || 0;
         world.clearTimeSeconds = s.world.clearTimeSeconds ?? null;
+        world.endlessBestFloor = s.world.endlessBestFloor || 0;
+        world.endlessBestKills = s.world.endlessBestKills || 0;
         world.graceClaimedStages = s.world.graceClaimedStages || {};
         for (let i = 1; i <= 4; i++) {
           world.stages[i] = Object.assign(createEmptyStageProgress(), s.world.stages?.[i] || {});
@@ -140,6 +156,7 @@
       player.shards = s.player.shards ?? 15;
     }
     switchStage(world.stage, false);
+    if (typeof refreshTitleUI === 'function') refreshTitleUI();
   }
 
   function loadSave() {
@@ -176,7 +193,11 @@
   function enterRoom(roomKey, fromBossLockCheck = true) {
     const sp = stProg();
     player.roomKey = roomKey;
-    sp.visited[roomKey] = true;
+    if (endless.active) {
+      endless.visited[roomKey] = true;
+    } else {
+      sp.visited[roomKey] = true;
+    }
     const room = rooms[roomKey];
     drops = [];
     shockwaves = [];
@@ -188,20 +209,26 @@
     activeEnemies = [];
     trapTimers = (room.traps || []).map(tr => ({ ...tr, timer: tr.offset || 0 }));
 
-    document.getElementById('room-toast').textContent = `Stage ${world.stage}｜${room.name}`;
+    document.getElementById('room-toast').textContent = endless.active
+      ? `地下隠れ家 B${endless.floor}F｜${room.name}`
+      : `Stage ${world.stage}｜${room.name}`;
 
-    // Spawn enemies (skip boss if already defeated in this stage)
-    room.enemies.forEach((def, idx) => {
-      if (def.kind === 'boss' && sp.bossDefeated) return;
-      activeEnemies.push(createEnemyInstance(def, idx + 1));
-    });
+    // Spawn enemies (skip boss if already defeated in campaign, or skip cleared rooms in Endless Mode)
+    const skipSpawn = endless.active && !!endless.clearedRooms[roomKey];
+    if (!skipSpawn) {
+      room.enemies.forEach((def, idx) => {
+        if (!endless.active && def.kind === 'boss' && sp.bossDefeated) return;
+        activeEnemies.push(createEnemyInstance(def, idx + 1));
+      });
+    }
 
     // Lock doors in Boss Room if Boss is alive!
-    if (fromBossLockCheck && room.isBossRoom && !sp.bossDefeated) {
+    const hasAliveBoss = activeEnemies.some(e => e.boss);
+    if (fromBossLockCheck && room.isBossRoom && hasAliveBoss) {
       bossLocked = true;
       audio.bellToll();
       audio.setBgm('boss');
-      showBanner(curStageMeta.bossName, '至聖所の鉄扉が閉ざされた — 逃げ場はない', '#b82538', 2.4);
+      showBanner(curStageMeta.bossName, endless.active ? '深層守護者が道を塞ぐ — 逃げ場はない' : '至聖所の鉄扉が閉ざされた — 逃げ場はない', '#b82538', 2.4);
     } else {
       bossLocked = false;
       if (!titleOpen) audio.setBgm('explore');
@@ -210,9 +237,10 @@
   }
 
   function createEnemyInstance(def, id) {
-    const stMult = 1 + (world.stage - 1) * 0.28;
-    const atkMult = 1 + (world.stage - 1) * 0.16;
-    const dropMult = 1 + (world.stage - 1) * 0.45;
+    const stMult = endless.active ? (1.6 + (endless.floor - 1) * 0.34) : (1 + (world.stage - 1) * 0.28);
+    const atkMult = endless.active ? (1.3 + (endless.floor - 1) * 0.20) : (1 + (world.stage - 1) * 0.16);
+    const spdMult = endless.active ? Math.min(1.45, 1.06 + (endless.floor - 1) * 0.04) : 1.0;
+    const dropMult = endless.active ? (1.5 + (endless.floor - 1) * 0.35) : (1 + (world.stage - 1) * 0.45);
     if (def.kind === 'boss') {
       return {
         id, boss: true, kind: 'boss', stageTheme: curStageMeta.theme,
@@ -235,7 +263,7 @@
     return {
       id, boss: false, kind: def.kind,
       x: def.x, y: def.y, r: base.r,
-      hp, maxHp: hp, atk: Math.round(base.atk * atkMult), spd: base.spd,
+      hp, maxHp: hp, atk: Math.round(base.atk * atkMult), spd: Math.round(base.spd * spdMult),
       ang: Math.PI / 2, st: 'idle', t: 0, cd: 0.7 + Math.random() * 0.6,
       pat: def.kind === 'acolyte' ? 'bell' : (def.kind === 'poisoner' ? 'poison' : 'whip'),
       windupDur: def.kind === 'acolyte' ? 0.72 : (def.kind === 'poisoner' ? 0.62 : 0.48),
@@ -405,12 +433,18 @@
 
   // Intro Notice Overlay (first tap unlocks browser audio & starts OP BGM!)
   const introNotice = document.getElementById('intro-notice');
-  const isEndingPreview = new URLSearchParams(location.search).get('preview') === 'ending';
+  const previewMode = new URLSearchParams(location.search).get('preview');
+  const isEndingPreview = previewMode === 'ending';
+  const isEndlessPreview = previewMode === 'endless';
   if (introNotice) {
     if (isEndingPreview) {
       introNotice.querySelector('.notice-eyebrow').textContent = '— ENDING PREVIEW —';
       introNotice.querySelector('.notice-body').innerHTML = '<b>天罰エンディング演出（約5.7秒）</b>を再生します。<br>音声付きで確認できます。';
       introNotice.querySelector('.notice-tap').textContent = 'タップして天罰演出を再生';
+    } else if (isEndlessPreview) {
+      introNotice.querySelector('.notice-eyebrow').textContent = '— ENDLESS MODE PREVIEW —';
+      introNotice.querySelector('.notice-body').innerHTML = '<b>ツインテール教団の地下隠れ家（無限殲滅モード）</b><br>ランダム20画面・セーブ不可の地下迷宮へ潜ります。';
+      introNotice.querySelector('.notice-tap').textContent = 'タップして地下隠れ家へ潜る';
     }
     introNotice.addEventListener('pointerdown', () => {
       audio.init();
@@ -419,6 +453,8 @@
         titleOpen = false;
         titleScreen.classList.add('hidden');
         playDivineRetributionCutscene();
+      } else if (isEndlessPreview) {
+        startEndlessMode(1);
       } else {
         audio.setBgm('title');
       }
@@ -428,10 +464,96 @@
   // Title / TOP Screen hooks
   const titleScreen = document.getElementById('title-screen');
   const btnStart = document.getElementById('btn-start');
+  const btnEndless = document.getElementById('btn-endless');
+  const endlessRecordHint = document.getElementById('endless-record-hint');
   const btnTitleAuth = document.getElementById('btn-title-auth');
-  if (localStorage.getItem(SAVE_KEY)) {
-    btnStart.textContent = '巡礼を再開する';
+  function refreshTitleUI() {
+    if (localStorage.getItem(SAVE_KEY)) {
+      btnStart.textContent = '巡礼を再開する';
+    }
+    const unlocked = isGameCleared();
+    if (btnEndless) btnEndless.style.display = unlocked ? 'block' : 'none';
+    if (endlessRecordHint) {
+      if (unlocked && (world.endlessBestFloor || 0) > 0) {
+        endlessRecordHint.style.display = 'block';
+        endlessRecordHint.textContent = `最高到達 B${world.endlessBestFloor}F ｜ 最大殲滅 ${world.endlessBestKills || 0}体`;
+      } else {
+        endlessRecordHint.style.display = 'none';
+      }
+    }
   }
+  refreshTitleUI();
+
+  function returnToTitle() {
+    modalOpen = false;
+    endingModal.classList.remove('open');
+    endlessOverModal.classList.remove('open');
+    if (endless.active) {
+      endless.active = false;
+      if (endless.savedCampaignPlayer) {
+        Object.assign(player, endless.savedCampaignPlayer);
+        endless.savedCampaignPlayer = null;
+      }
+      switchStage(world.stage, false);
+    }
+    titleOpen = true;
+    titleScreen.classList.remove('hidden');
+    refreshTitleUI();
+    audio.setBgm('title');
+  }
+
+  function startEndlessMode(floorNum = 1) {
+    audio.init();
+    if (floorNum === 1) {
+      if (!endless.active) {
+        endless.savedCampaignPlayer = {
+          maxHp: player.maxHp, maxSt: player.maxSt, atk: player.atk,
+          level: player.level, shards: player.shards
+        };
+      }
+      endless.active = true;
+      endless.floor = 1;
+      endless.kills = 0;
+      if (isEndlessPreview && player.level < 5) {
+        player.level = 5; player.maxHp = 125; player.maxSt = 84; player.atk = 32;
+      }
+      player.hp = player.maxHp;
+      player.st = player.maxSt;
+      player.poisonTimer = 0;
+      player.state = 'idle';
+    } else {
+      endless.floor = floorNum;
+      player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.2));
+      player.st = player.maxSt;
+      player.poisonTimer = 0;
+      player.state = 'idle';
+    }
+
+    if (endless.floor > (world.endlessBestFloor || 0)) {
+      world.endlessBestFloor = endless.floor;
+      saveGame();
+    }
+
+    const gen = buildEndlessFloor(endless.floor);
+    rooms = gen.rooms;
+    curStageMeta = gen.meta;
+    endless.stairKey = gen.stairKey;
+    endless.visited = { [gen.startKey]: true };
+    endless.clearedRooms = { [gen.startKey]: true };
+    document.getElementById('boss-name').textContent = curStageMeta.bossName;
+
+    player.roomKey = gen.startKey;
+    player.x = 120; player.y = 215;
+    player.iceVx = 0; player.iceVy = 0;
+    titleOpen = false;
+    modalOpen = false;
+    titleScreen.classList.add('hidden');
+    endlessOverModal.classList.remove('open');
+    enterRoom(gen.startKey, false);
+    audio.bellToll();
+    showBanner(`地下隠れ家 B${endless.floor}F`, 'ツインテール教団を殲滅せよ — セーブ不可', '#b82538', 2.6);
+  }
+
   btnStart.onclick = () => {
     audio.init();
     audio.shrineChime();
@@ -439,6 +561,9 @@
     titleOpen = false;
     titleScreen.classList.add('hidden');
   };
+  if (btnEndless) {
+    btnEndless.onclick = () => startEndlessMode(1);
+  }
 
   document.getElementById('btn-mute').onclick = e => {
     audio.setMuted(!audio.muted);
@@ -519,6 +644,7 @@
   const loreModal = document.getElementById('lore-modal');
   const clearModal = document.getElementById('clear-modal');
   const endingModal = document.getElementById('ending-modal');
+  const endlessOverModal = document.getElementById('endless-over-modal');
   document.getElementById('lore-close').onclick = () => { modalOpen = false; loreModal.classList.remove('open'); };
   document.getElementById('clear-continue').onclick = () => { modalOpen = false; clearModal.classList.remove('open'); };
   document.getElementById('clear-next').onclick = () => {
@@ -527,14 +653,14 @@
     advanceToStage(world.stage + 1);
   };
   document.getElementById('end-close').onclick = () => {
-    modalOpen = false;
-    endingModal.classList.remove('open');
-    audio.setBgm('explore');
+    returnToTitle();
   };
   document.getElementById('end-replay').onclick = () => {
     endingModal.classList.remove('open');
     playDivineRetributionCutscene();
   };
+  document.getElementById('btn-endless-retry').onclick = () => startEndlessMode(1);
+  document.getElementById('btn-endless-title').onclick = () => returnToTitle();
 
   // Preload ending cutscene illustrations
   const csWrathImg = new Image(); csWrathImg.src = 'assets/ending_wrath.jpg';
@@ -711,6 +837,9 @@
   function getContextAction() {
     const room = rooms[player.roomKey];
     const sp = stProg();
+    if (endless.active && room.stairs && Math.hypot(player.x - room.stairs.x, player.y - room.stairs.y) < 30) {
+      return { type: 'stairs', stairs: room.stairs, locked: !endless.clearedRooms[room.key] };
+    }
     if (room.shrine && Math.hypot(player.x - room.shrine.x, player.y - room.shrine.y) < 34) {
       return { type: 'shrine', shrine: room.shrine };
     }
@@ -726,6 +855,14 @@
   function triggerContextAction() {
     const act = getContextAction();
     if (!act) return;
+    if (act.type === 'stairs') {
+      if (act.locked) {
+        showToast('この部屋のツインテール教団員をすべて殲滅すると階段が開く！', 2.4);
+      } else {
+        startEndlessMode(endless.floor + 1);
+      }
+      return;
+    }
     if (act.type === 'shrine') {
       openShrineModal(act.shrine);
     } else if (act.type === 'lore') {
@@ -1071,6 +1208,16 @@
 
     if (player.state === 'dead') {
       player.t += dt;
+      if (endless.active) {
+        if (player.t > 1.8 && !modalOpen) {
+          modalOpen = true;
+          document.getElementById('el-floor').textContent = `B${endless.floor}F`;
+          document.getElementById('el-kills').textContent = `${endless.kills}体`;
+          document.getElementById('el-best').textContent = `B${world.endlessBestFloor || endless.floor}F ／ ${world.endlessBestKills || endless.kills}体`;
+          endlessOverModal.classList.add('open');
+        }
+        return;
+      }
       if (player.t > 2.2) {
         const sp = stProg();
         player.hp = player.maxHp; player.st = player.maxSt;
@@ -1227,6 +1374,24 @@
   function handleEnemyDeath(en) {
     drops.push({ x: en.x, y: en.y, type: 'shard', amount: en.drop });
     burst(en.x, en.y, PAL.gold2, 12, 55);
+    if (endless.active) {
+      endless.kills++;
+      if (en.boss) {
+        bossLocked = false;
+        audio.severTail();
+        audio.setBgm('explore');
+        showBanner('深層守護者を殲滅', '地下階段の封印が弱まった', '#dec285', 2.4);
+      }
+      if (activeEnemies.every(e => e.hp <= 0)) {
+        endless.clearedRooms[player.roomKey] = true;
+        if (rooms[player.roomKey].stairs) {
+          audio.shrineChime();
+          showToast(`階段の封印が解けた！ B${endless.floor + 1}F へ降りられる`, 3.0);
+        }
+        renderMinimap();
+      }
+      return;
+    }
     if (en.boss) {
       const sp = stProg();
       sp.bossDefeated = true;
@@ -1520,14 +1685,28 @@
     dmgNums.push({ x: player.x, y: player.y - 16, vy: -22, text: `-${amt}`, life: 0.65, col: PAL.crimson4 });
     if (player.hp <= 0) {
       player.state = 'dead'; player.t = 0;
-      world.deaths = (world.deaths || 0) + 1;
-      if (player.shards > 0) {
-        bloodstain = { stage: world.stage, roomKey: player.roomKey, x: player.x, y: player.y, amount: player.shards };
-        player.shards = 0;
-      }
       audio.death();
-      renderMinimap();
-      showBanner('YOU DIED', '髪束はその場に落ちた…\n最後に休んだ祠へ戻されます', '#9c2d3b', 2.2);
+      if (endless.active) {
+        let updated = false;
+        if (endless.floor > (world.endlessBestFloor || 0)) { world.endlessBestFloor = endless.floor; updated = true; }
+        if (endless.kills > (world.endlessBestKills || 0)) { world.endlessBestKills = endless.kills; updated = true; }
+        if (updated) {
+          // Save best record without clobbering campaign player stats
+          const backup = { maxHp: player.maxHp, maxSt: player.maxSt, atk: player.atk, level: player.level, shards: player.shards };
+          if (endless.savedCampaignPlayer) Object.assign(player, endless.savedCampaignPlayer);
+          saveGame();
+          Object.assign(player, backup);
+        }
+        showBanner('YOU DIED', `地下隠れ家 B${endless.floor}F にて力尽きた（殲滅 ${endless.kills}体）`, '#9c2d3b', 1.8);
+      } else {
+        world.deaths = (world.deaths || 0) + 1;
+        if (player.shards > 0) {
+          bloodstain = { stage: world.stage, roomKey: player.roomKey, x: player.x, y: player.y, amount: player.shards };
+          player.shards = 0;
+        }
+        renderMinimap();
+        showBanner('YOU DIED', '髪束はその場に落ちた…\n最後に休んだ祠へ戻されます', '#9c2d3b', 2.2);
+      }
     } else {
       player.state = 'hurt'; player.t = 0;
     }
@@ -1614,9 +1793,14 @@
     const sp = stProg();
     let kHtml = '';
     if (player.poisonTimer > 0) kHtml += '<span class="key-badge" style="border-color:#63a845;color:#9ef078;">毒</span>';
-    if (sp.collected.ironKey) kHtml += '<span class="key-badge">鉄鍵</span>';
-    if (sp.collected.silverKey) kHtml += '<span class="key-badge" style="border-color:#dcd3c7;color:#fff;">銀鍵</span>';
-    if (sp.heldBossTail) kHtml += '<span class="key-badge" style="border-color:#b82538;color:#f0a8b0;">ボスの双尾</span>';
+    if (endless.active) {
+      kHtml += `<span class="key-badge" style="border-color:#b82538;color:#f4c0c6;">B${endless.floor}F</span>`;
+      kHtml += `<span class="key-badge" style="border-color:#dec285;color:#f2dfb0;">殲滅 ${endless.kills}</span>`;
+    } else {
+      if (sp.collected.ironKey) kHtml += '<span class="key-badge">鉄鍵</span>';
+      if (sp.collected.silverKey) kHtml += '<span class="key-badge" style="border-color:#dcd3c7;color:#fff;">銀鍵</span>';
+      if (sp.heldBossTail) kHtml += '<span class="key-badge" style="border-color:#b82538;color:#f0a8b0;">ボスの双尾</span>';
+    }
     keysRow.innerHTML = kHtml;
 
     const boss = activeEnemies.find(e => e.boss && e.hp > 0);
@@ -1626,7 +1810,9 @@
     const act = getContextAction();
     if (act && player.state !== 'dead' && !modalOpen && !transition && !titleOpen) {
       actionBtn.style.display = 'block';
-      actionBtn.textContent = act.type === 'shrine' ? `${act.shrine.label}に祈る`
+      actionBtn.textContent = act.type === 'stairs'
+        ? (act.locked ? '階段は封印中（敵を殲滅せよ）' : `B${endless.floor + 1}F へ降りる（階段）`)
+        : act.type === 'shrine' ? `${act.shrine.label}に祈る`
         : act.type === 'lore' ? `${act.lore.title}を読む`
         : `${act.sw.label}を押す`;
     } else {
@@ -1741,6 +1927,36 @@
     // Shrine
     if (room.shrine) {
       drawShrine(ctx, room.shrine.x, room.shrine.y, time, sp.lastShrineRoom === room.key);
+    }
+
+    // Endless Mode Descending Staircase
+    if (room.stairs) {
+      const sx = Math.round(room.stairs.x * S);
+      const sy = Math.round(room.stairs.y * S);
+      const unlocked = !endless.active || !!endless.clearedRooms[room.key];
+      const glowAlpha = unlocked ? (0.26 + Math.sin(time * 4) * 0.1) : 0.14;
+      ctx.fillStyle = unlocked ? `rgba(222, 194, 133, ${glowAlpha})` : `rgba(161, 47, 63, ${glowAlpha})`;
+      ctx.beginPath(); ctx.arc(sx, sy, 30, 0, Math.PI * 2); ctx.fill();
+      // Stone stairwell frame
+      px(ctx, sx - 22, sy - 18, 44, 36, PAL.ink);
+      px(ctx, sx - 20, sy - 16, 40, 32, PAL.stone4);
+      px(ctx, sx - 16, sy - 12, 32, 24, '#08060c');
+      // Descending stone steps
+      for (let i = 0; i < 5; i++) {
+        const shade = ['#4e4759', '#3d3747', '#2c2734', '#1d1924', '#110e16'][i];
+        px(ctx, sx - 14, sy - 10 + i * 4, 28, 3, shade);
+      }
+      if (!unlocked) {
+        // Crimson seal bars over locked staircase
+        px(ctx, sx - 16, sy - 2, 32, 4, PAL.crimson3);
+        px(ctx, sx - 2, sy - 12, 4, 24, PAL.crimson3);
+      } else {
+        // Golden down-arrow glint
+        const bob = Math.round(Math.sin(time * 5) * 2);
+        px(ctx, sx - 5, sy - 2 + bob, 10, 3, PAL.gold3);
+        px(ctx, sx - 3, sy + 1 + bob, 6, 3, PAL.gold4);
+        px(ctx, sx - 1, sy + 4 + bob, 2, 2, PAL.gold4);
+      }
     }
 
     // Collectible item
@@ -1961,6 +2177,7 @@
   // ===== MINIMAP (5x4 = 20 rooms) =====
   function renderMinimap() {
     const sp = stProg();
+    const visitedMap = endless.active ? endless.visited : sp.visited;
     mmCtx.fillStyle = '#09070c';
     mmCtx.fillRect(0, 0, 78, 64);
     const cellW = 13, cellH = 13, padX = 6, padY = 6;
@@ -1968,9 +2185,10 @@
       for (let gx = 0; gx < 5; gx++) {
         const key = `${gx},${gy}`;
         const room = rooms[key];
+        if (!room) continue;
         const x = padX + gx * cellW;
         const y = padY + gy * cellH;
-        const visited = !!sp.visited[key];
+        const visited = !!visitedMap[key];
         const isCur = player.roomKey === key;
 
         if (!visited && !room.isBossRoom) {
@@ -1978,22 +2196,31 @@
           mmCtx.fillRect(x + 1, y + 1, cellW - 2, cellH - 2);
           continue;
         }
-        mmCtx.fillStyle = isCur ? '#dcd3c7' : room.isBossRoom ? '#5e141c' : '#2e2938';
+        const clearedEndless = endless.active && !!endless.clearedRooms[key];
+        mmCtx.fillStyle = isCur ? '#dcd3c7'
+          : room.stairs ? '#5e141c'
+          : room.isBossRoom ? '#5e141c'
+          : clearedEndless ? '#3b3347'
+          : '#2e2938';
         mmCtx.fillRect(x + 1, y + 1, cellW - 2, cellH - 2);
 
+        if (room.stairs && visited) {
+          mmCtx.fillStyle = endless.clearedRooms[key] ? '#f2dfb0' : '#c2515c';
+          mmCtx.fillRect(x + 4, y + 4, 5, 5);
+        }
         if (room.shrine) {
           mmCtx.fillStyle = '#dec285';
           mmCtx.fillRect(x + 5, y + 5, 3, 3);
         }
-        if (visited && ((room.item && !sp.collected[room.item.id]) || (room.sw && !sp.switches[room.sw.id]))) {
+        if (!endless.active && visited && ((room.item && !sp.collected[room.item.id]) || (room.sw && !sp.switches[room.sw.id]))) {
           mmCtx.fillStyle = '#73c2fb';
           mmCtx.fillRect(x + 5, y + 5, 3, 3);
         }
-        if (room.isBossRoom && !sp.bossDefeated) {
+        if (!endless.active && room.isBossRoom && !sp.bossDefeated) {
           mmCtx.fillStyle = '#c2515c';
           mmCtx.fillRect(x + 4, y + 4, 5, 5);
         }
-        if (bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === key) {
+        if (!endless.active && bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === key) {
           mmCtx.fillStyle = '#f2dfb0';
           mmCtx.fillRect(x + 3, y + 3, 7, 7);
           mmCtx.fillStyle = '#a12f3f';

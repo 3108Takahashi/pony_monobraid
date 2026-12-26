@@ -249,12 +249,12 @@
   }
 
   /* Lore & Clear Modals */
-  #lore-modal, #clear-modal, #ending-modal {
+  #lore-modal, #clear-modal, #ending-modal, #endless-over-modal {
     position: absolute; inset: 0; background: rgba(6, 4, 8, 0.88);
     display: none; align-items: center; justify-content: center; z-index: 32;
     padding: 18px;
   }
-  #lore-modal.open, #clear-modal.open, #ending-modal.open { display: flex; }
+  #lore-modal.open, #clear-modal.open, #ending-modal.open, #endless-over-modal.open { display: flex; }
   .lore-text {
     font-size: 12px; color: #d8cfc4; line-height: 1.9; white-space: pre-line;
     margin: 12px 0 16px; text-align: left; letter-spacing: 0.06em;
@@ -370,6 +370,8 @@
     </div>
     <div class="title-actions">
       <button class="title-btn" id="btn-start">巡礼を始める</button>
+      <button class="title-btn" id="btn-endless" style="display:none; border-color:#b82538; background:linear-gradient(180deg, rgba(78,16,28,0.92), rgba(26,8,14,0.96)); color:#f4d6d6;">地下隠れ家へ潜る（無限殲滅）</button>
+      <div id="endless-record-hint" style="display:none; font-size:10px; color:#d4b37f; text-align:center; letter-spacing:0.08em; margin-top:-4px;"></div>
       <button class="title-btn sec" id="btn-title-auth">Googleでログイン（クラウド保存）</button>
     </div>
     <div class="title-quote">「一つに束ねられし魂は天へ昇り、二つに裂かれし魂は地を這う獣となる」</div>
@@ -418,7 +420,21 @@
         <div class="c-stat" style="grid-column: 1 / -1;"><small>総クリア時間（開始〜Stage 4制覇）</small><b id="end-time" style="color:#f2dfb0;font-size:17px;letter-spacing:0.12em;">00:00:00</b></div>
       </div>
       <button class="m-btn" id="end-replay" style="justify-content:center; margin-bottom:7px; border-color:#8a7352; color:#dec285;">天罰の演出をもう一度見る</button>
-      <button class="m-btn gold" id="end-close" style="justify-content:center;">灰の世界を歩き続ける</button>
+      <button class="m-btn gold" id="end-close" style="justify-content:center;">タイトル画面へ戻る</button>
+    </div>
+  </div>
+
+  <div id="endless-over-modal">
+    <div class="m-card" style="border-color:#9c2d3b; background:linear-gradient(180deg, #1d0e15, #0a070d);">
+      <div class="m-title" style="font-size:18px; color:#e8a0a8;">地下隠れ家・殲滅終了</div>
+      <div class="m-sub" style="color:#c9b4a8;">セーブなき深淵にて力尽きた</div>
+      <div class="clear-stats" style="margin:12px 0 14px;">
+        <div class="c-stat"><small>到達階層</small><b id="el-floor" style="color:#f2dfb0;">B1F</b></div>
+        <div class="c-stat"><small>殲滅した教団員</small><b id="el-kills" style="color:#e8a0a8;">0体</b></div>
+        <div class="c-stat" style="grid-column: 1 / -1;"><small>自己最高記録</small><b id="el-best" style="color:#dec285;">B1F ／ 0体</b></div>
+      </div>
+      <button class="m-btn gold" id="btn-endless-retry" style="justify-content:center; margin-bottom:7px;">もう一度地下へ潜る（B1F）</button>
+      <button class="m-btn" id="btn-endless-title" style="justify-content:center;">タイトル画面へ戻る</button>
     </div>
   </div>
 
