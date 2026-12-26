@@ -67,7 +67,7 @@
     inv: 0, vx: 0, vy: 0, iceVx: 0, iceVy: 0, hitIds: new Set(),
     afterimages: [],
     moving: false, walkPhase: 0,
-    poisonTimer: 0
+    poisonTimer: 0, poisonTick: 0
   };
 
   let ponyEvoStatus = null; // { found, level, stage, evolutionType, bonus }
@@ -1243,22 +1243,29 @@
       return;
     }
 
-    // Poison DoT gradual HP drain!
+    // Poison DoT: 30s duration, 1% maxHp damage every 3 seconds
     if (player.poisonTimer > 0 && player.state !== 'dead') {
       player.poisonTimer = Math.max(0, player.poisonTimer - dt);
-      player.hp = Math.max(0, player.hp - 3.6 * dt);
-      if (Math.random() < dt * 7) {
+      player.poisonTick += dt;
+      if (Math.random() < dt * 3.5) {
         particles.push({
           x: player.x + (Math.random() - 0.5) * 10, y: player.y - 6,
           vx: (Math.random() - 0.5) * 10, vy: -14 - Math.random() * 10,
           life: 0.35, col: '#63a845'
         });
       }
-      if (player.hp <= 0) {
-        player.poisonTimer = 0;
-        damagePlayer(1); // triggers normal death & bloodstain flow
-        return;
+      if (player.poisonTick >= 3.0) {
+        player.poisonTick -= 3.0;
+        const pDmg = Math.max(1, Math.round(player.maxHp * 0.01));
+        player.hp = Math.max(0, player.hp - pDmg);
+        dmgNums.push({ x: player.x, y: player.y - 16, vy: -20, text: `-${pDmg}`, life: 0.6, col: '#9ef078' });
+        if (player.hp <= 0) {
+          player.poisonTimer = 0; player.poisonTick = 0;
+          damagePlayer(1); // triggers normal death flow
+          return;
+        }
       }
+      if (player.poisonTimer <= 0) player.poisonTick = 0;
     }
 
     // Determine terrain under player's feet (water / sand / ice / sandTrap)
@@ -1676,9 +1683,10 @@
       c.life -= dt;
       if (player.state !== 'dead' && Math.hypot(player.x - c.x, player.y - c.y) < c.r + player.r) {
         if (player.poisonTimer <= 0) {
-          showToast('毒に侵された！（しばらくすると自然治癒）', 2.4);
+          player.poisonTick = 0;
+          showToast('毒に侵された！（30秒間・3秒ごとにHP減少）', 2.4);
         }
-        player.poisonTimer = Math.max(player.poisonTimer, 7.0);
+        player.poisonTimer = Math.max(player.poisonTimer, 30.0);
       }
       if (c.life <= 0) poisonClouds.splice(i, 1);
     }
