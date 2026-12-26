@@ -532,7 +532,7 @@
     document.getElementById('cl-rooms').textContent = `${Object.keys(sp.visited).length} / 20`;
     document.getElementById('cl-deaths').textContent = `${world.deaths || 0}`;
     document.getElementById('cl-grace').textContent = (world.graceClaimedStages && world.graceClaimedStages[`stage${world.stage}`]) ? '使用済' : '未使用';
-    document.getElementById('cl-teaser').innerHTML = `女神像の瞳が冷たく光り、次の神殿への封印が解かれた――<br><b style="color:#e6d09c;">NEXT: ${curStageMeta.nextTeaser}</b>`;
+    document.getElementById('cl-teaser').innerHTML = `女神像に柔らかな光が宿り、次の神殿への道が開かれた――<br><b style="color:#e6d09c;">NEXT: ${curStageMeta.nextTeaser}</b>`;
     document.getElementById('clear-next').textContent = `Stage ${world.stage + 1} へ進む`;
     clearModal.classList.add('open');
   }
@@ -647,7 +647,7 @@
     document.getElementById('m-title').textContent = `女神の祠 — ${shrine.label}`;
     const evoNote = (ponyEvoStatus && ponyEvoStatus.found)
       ? `女神の信仰レベル: Lv.${ponyEvoStatus.level}（${ponyEvoStatus.bonus?.label || ''}）`
-      : '冷たい石像の女神が、ただ一本の束縛を強いている…';
+      : 'ポニーテールの女神像が、静かに祈りを聞き届けている…';
     document.getElementById('m-msg').textContent = evoNote;
     refreshModal();
     modal.classList.add('open');
@@ -677,7 +677,7 @@
     if (k === 'st') { player.maxSt += 6; player.st = player.maxSt; }
     if (k === 'atk') { player.atk += 3; }
     saveGame(); audio.shrineChime();
-    document.getElementById('m-msg').textContent = 'ポニーテールに冷たく重い神威が宿った。';
+    document.getElementById('m-msg').textContent = 'ポニーテールに聖なる女神の加護が宿った。';
     refreshModal();
   }
   document.getElementById('m-hp').onclick = () => upgradeStat('hp');
