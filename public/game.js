@@ -659,7 +659,7 @@
   document.getElementById('gal-tab-bgm').onclick = () => {
     document.getElementById('gal-tab-bgm').classList.add('active');
     document.getElementById('gal-tab-art').classList.remove('active');
-    document.getElementById('gal-pane-bgm').style.display = 'block';
+    document.getElementById('gal-pane-bgm').style.display = 'flex';
     document.getElementById('gal-pane-art').style.display = 'none';
     renderGalleryBgms();
   };
