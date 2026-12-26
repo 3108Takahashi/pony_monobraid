@@ -51,6 +51,7 @@
     kills: 0,
     visited: {},
     clearedRooms: {},
+    slain: {},
     stairKey: null,
     savedCampaignPlayer: null
   };
@@ -225,12 +226,13 @@
       ? `地下隠れ家 B${endless.floor}F｜${room.name}`
       : `Stage ${world.stage}｜${room.name}`;
 
-    // Spawn enemies (skip boss if already defeated, skip cleared rooms in Endless, skip slain enemies in campaign until Shrine rest/death)
+    // Spawn enemies (skip boss if already defeated, skip slain individual enemies in both Campaign & Endless Mode!)
     const skipSpawn = endless.active && !!endless.clearedRooms[roomKey];
     if (!skipSpawn) {
       room.enemies.forEach((def, idx) => {
         if (!endless.active && def.kind === 'boss' && sp.bossDefeated) return;
         if (!endless.active && def.kind !== 'boss' && slainInRun[roomKey] && slainInRun[roomKey][idx]) return;
+        if (endless.active && endless.slain[roomKey] && endless.slain[roomKey][idx]) return;
         const inst = createEnemyInstance(def, idx + 1);
         inst.spawnIdx = idx;
         activeEnemies.push(inst);
@@ -565,6 +567,7 @@
     endless.stairKey = gen.stairKey;
     endless.visited = { [gen.startKey]: true };
     endless.clearedRooms = { [gen.startKey]: true };
+    endless.slain = {};
     document.getElementById('boss-name').textContent = curStageMeta.bossName;
 
     player.roomKey = gen.startKey;
@@ -1436,6 +1439,10 @@
     burst(en.x, en.y, PAL.gold2, 12, 55);
     if (endless.active) {
       endless.kills++;
+      if (en.spawnIdx !== undefined) {
+        if (!endless.slain[player.roomKey]) endless.slain[player.roomKey] = {};
+        endless.slain[player.roomKey][en.spawnIdx] = true;
+      }
       if (en.boss) {
         bossLocked = false;
         audio.severTail();
