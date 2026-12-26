@@ -333,6 +333,14 @@
   if (localStorage.getItem(SAVE_KEY)) {
     btnStart.textContent = '巡礼を再開する';
   }
+  // Start TOP screen BGM (retries automatically on first tap if browser blocks autoplay)
+  audio.setBgm('title');
+  titleScreen.addEventListener('pointerdown', () => {
+    if (titleOpen) {
+      audio.init();
+      audio.setBgm('title');
+    }
+  });
   btnStart.onclick = () => {
     audio.init();
     audio.shrineChime();

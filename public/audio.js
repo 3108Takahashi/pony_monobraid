@@ -3,10 +3,21 @@ class DarkAudio {
   constructor() {
     this.ctx = null;
     this.muted = false;
-    this.bgmMode = 'none'; // 'none' | 'explore' | 'boss'
+    this.bgmMode = 'none'; // 'none' | 'title' | 'explore' | 'boss'
     this.bgmTimer = null;
     this.bgmStep = 0;
     this.bossTrack = null;
+    this.titleTrack = null;
+  }
+
+  ensureTitleTrack() {
+    if (!this.titleTrack) {
+      this.titleTrack = new Audio('assets/title_bgm.mp3');
+      this.titleTrack.loop = true;
+      this.titleTrack.volume = 0.55;
+      this.titleTrack.preload = 'auto';
+    }
+    return this.titleTrack;
   }
 
   ensureBossTrack() {
@@ -35,27 +46,40 @@ class DarkAudio {
     if (m) {
       this.stopBgmTimer();
       if (this.bossTrack) this.bossTrack.pause();
+      if (this.titleTrack) this.titleTrack.pause();
     } else if (this.bgmMode === 'boss') {
       this.ensureBossTrack().play().catch(() => {});
+    } else if (this.bgmMode === 'title') {
+      this.ensureTitleTrack().play().catch(() => {});
     } else if (this.bgmMode !== 'none') {
       this.startBgmLoop();
     }
   }
 
   setBgm(mode) {
-    if (this.bgmMode === mode) return;
+    if (this.bgmMode === mode) {
+      // Retry play if browser autoplay previously blocked title track
+      if (mode === 'title' && !this.muted && this.titleTrack && this.titleTrack.paused) {
+        this.titleTrack.play().catch(() => {});
+      }
+      return;
+    }
     this.bgmMode = mode;
     this.bgmStep = 0;
     this.stopBgmTimer();
-    if (mode === 'boss') {
+    if (mode === 'title') {
+      if (this.bossTrack) { this.bossTrack.pause(); this.bossTrack.currentTime = 0; }
+      const track = this.ensureTitleTrack();
+      track.currentTime = 0;
+      if (!this.muted) track.play().catch(() => {});
+    } else if (mode === 'boss') {
+      if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
       const track = this.ensureBossTrack();
       track.currentTime = 0;
       if (!this.muted) track.play().catch(() => {});
     } else {
-      if (this.bossTrack) {
-        this.bossTrack.pause();
-        this.bossTrack.currentTime = 0;
-      }
+      if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
+      if (this.bossTrack) { this.bossTrack.pause(); this.bossTrack.currentTime = 0; }
       if (mode !== 'none' && !this.muted) {
         this.startBgmLoop();
       }
