@@ -185,12 +185,15 @@
   }
 
   function buildSavePayload() {
+    const campaignPlayer = (endless.active && endless.savedCampaignPlayer)
+      ? endless.savedCampaignPlayer
+      : {
+          maxHp: player.maxHp, maxSt: player.maxSt,
+          atk: player.atk, level: player.level, shards: player.shards
+        };
     return {
       world,
-      player: {
-        maxHp: player.maxHp, maxSt: player.maxSt,
-        atk: player.atk, level: player.level, shards: player.shards
-      }
+      player: campaignPlayer
     };
   }
 
