@@ -1,0 +1,215 @@
+// Cloudflare Worker: Firebase Google Auth JWT Verification + Cloudflare D1 Save API + Static Assets
+
+const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+let cachedJwks = null;
+let cachedJwksExpiry = 0;
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    }
+  });
+}
+
+function base64UrlToUint8Array(str) {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (str.length % 4)) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function getFirebasePublicKey(kid) {
+  const now = Date.now();
+  if (!cachedJwks || now >= cachedJwksExpiry) {
+    const res = await fetch(JWKS_URL);
+    if (!res.ok) throw new Error('Failed to fetch Firebase JWKS');
+    const data = await res.json();
+    cachedJwks = data.keys || [];
+    // Cache for 1 hour
+    cachedJwksExpiry = now + 3600 * 1000;
+  }
+  const jwk = cachedJwks.find(k => k.kid === kid);
+  if (!jwk) throw new Error('Unknown JWT key id');
+  return crypto.subtle.importKey(
+    'jwk',
+    jwk,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['verify']
+  );
+}
+
+async function verifyFirebaseToken(token, projectId) {
+  if (!projectId || projectId === 'REPLACE_WITH_FIREBASE_PROJECT_ID') {
+    throw new Error('FIREBASE_PROJECT_ID is not configured on Worker');
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3) throw new Error('Malformed JWT');
+  const [headerB64, payloadB64, sigB64] = parts;
+
+  const header = JSON.parse(new TextDecoder().decode(base64UrlToUint8Array(headerB64)));
+  const payload = JSON.parse(new TextDecoder().decode(base64UrlToUint8Array(payloadB64)));
+
+  if (header.alg !== 'RS256' || !header.kid) throw new Error('Unsupported JWT alg');
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!payload.exp || payload.exp <= nowSec) throw new Error('Token expired');
+  if (!payload.iat || payload.iat > nowSec + 300) throw new Error('Invalid iat');
+  if (payload.aud !== projectId) throw new Error('Invalid aud');
+  if (payload.iss !== `https://securetoken.google.com/${projectId}`) throw new Error('Invalid iss');
+  if (!payload.sub || typeof payload.sub !== 'string') throw new Error('Missing sub');
+
+  const pubKey = await getFirebasePublicKey(header.kid);
+  const data = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
+  const sig = base64UrlToUint8Array(sigB64);
+  const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pubKey, sig, data);
+  if (!valid) throw new Error('Invalid JWT signature');
+
+  return {
+    uid: payload.sub,
+    email: payload.email || null,
+    name: payload.name || null
+  };
+}
+
+async function authenticate(request, env) {
+  const auth = request.headers.get('Authorization') || '';
+  if (!auth.startsWith('Bearer ')) return null;
+  const token = auth.slice(7).trim();
+  if (!token) return null;
+  return verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+}
+
+function computePonyEvoBonus(level) {
+  if (!level || level < 1) return null;
+  if (level >= 20) return { tier: 4, label: '単尾の聖女（Lv.20+）', shards: 100, maxHp: 15, maxSt: 8, atk: 2 };
+  if (level >= 10) return { tier: 3, label: '高位の育成者（Lv.10+）', shards: 60, maxHp: 10, maxSt: 5, atk: 0 };
+  if (level >= 5)  return { tier: 2, label: '熟練の育成者（Lv.5+）', shards: 35, maxHp: 5, maxSt: 0, atk: 0 };
+  return { tier: 1, label: '初心の育成者（Lv.1+）', shards: 15, maxHp: 0, maxSt: 0, atk: 0 };
+}
+
+async function fetchPonyEvoProgress(env, uid) {
+  if (!env.PONY_EVO_DB) return { found: false, reason: 'not_bound' };
+  try {
+    const row = await env.PONY_EVO_DB.prepare(
+      'SELECT level, current_stage, evolution_type, exp FROM ponytails WHERE user_id = ?'
+    ).bind(uid).first();
+    if (!row) return { found: false };
+    const level = Number(row.level || 1);
+    return {
+      found: true,
+      level,
+      stage: Number(row.current_stage || 1),
+      evolutionType: row.evolution_type || 'basic_pony',
+      exp: Number(row.exp || 0),
+      bonus: computePonyEvoBonus(level)
+    };
+  } catch (err) {
+    console.warn('PONY_EVO_DB query failed:', err);
+    return { found: false, reason: 'query_error' };
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // Health check
+    if (url.pathname === '/api/health') {
+      return jsonResponse({
+        ok: true,
+        dbBound: !!env.DB,
+        ponyEvoDbBound: !!env.PONY_EVO_DB,
+        firebaseConfigured: !!(env.FIREBASE_PROJECT_ID && env.FIREBASE_PROJECT_ID !== 'REPLACE_WITH_FIREBASE_PROJECT_ID')
+      });
+    }
+
+    // Standalone Ponytail Evo progress check
+    if (url.pathname === '/api/pony-evo' && request.method === 'GET') {
+      let user;
+      try {
+        user = await authenticate(request, env);
+      } catch (err) {
+        return jsonResponse({ error: 'Unauthorized', detail: err.message }, 401);
+      }
+      if (!user) return jsonResponse({ error: 'Missing Bearer token' }, 401);
+      const ponyEvo = await fetchPonyEvoProgress(env, user.uid);
+      return jsonResponse({ ponyEvo });
+    }
+
+    // Cloud Save API (Cloudflare D1 + Firebase Auth)
+    if (url.pathname === '/api/save') {
+      if (!env.DB) {
+        return jsonResponse({ error: 'D1 database binding (DB) is not configured' }, 503);
+      }
+
+      let user;
+      try {
+        user = await authenticate(request, env);
+      } catch (err) {
+        return jsonResponse({ error: 'Unauthorized', detail: err.message }, 401);
+      }
+      if (!user) {
+        return jsonResponse({ error: 'Missing Bearer token' }, 401);
+      }
+
+      if (request.method === 'GET') {
+        const [row, ponyEvo] = await Promise.all([
+          env.DB.prepare('SELECT save_json, updated_at FROM player_saves WHERE user_id = ?').bind(user.uid).first(),
+          fetchPonyEvoProgress(env, user.uid)
+        ]);
+        if (!row) return jsonResponse({ save: null, ponyEvo });
+        return jsonResponse({ save: JSON.parse(row.save_json), updatedAt: row.updated_at, ponyEvo });
+      }
+
+      if (request.method === 'POST') {
+        let body;
+        try {
+          body = await request.json();
+        } catch {
+          return jsonResponse({ error: 'Invalid JSON body' }, 400);
+        }
+        const save = body && body.save;
+        if (!save || typeof save !== 'object') {
+          return jsonResponse({ error: 'Missing save object' }, 400);
+        }
+        const saveStr = JSON.stringify(save);
+        if (saveStr.length > 32768) {
+          return jsonResponse({ error: 'Save payload too large' }, 413);
+        }
+        const level = Number(save.player?.level || 1);
+        const bossDefeated = save.world?.bossDefeated ? 1 : 0;
+
+        await env.DB.prepare(`
+          INSERT INTO player_saves (user_id, email, display_name, save_json, level, boss_defeated, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+          ON CONFLICT(user_id) DO UPDATE SET
+            email = excluded.email,
+            display_name = excluded.display_name,
+            save_json = excluded.save_json,
+            level = excluded.level,
+            boss_defeated = excluded.boss_defeated,
+            updated_at = datetime('now')
+        `).bind(user.uid, user.email, user.name, saveStr, level, bossDefeated).run();
+
+        return jsonResponse({ ok: true });
+      }
+
+      if (request.method === 'DELETE') {
+        await env.DB.prepare('DELETE FROM player_saves WHERE user_id = ?').bind(user.uid).run();
+        return jsonResponse({ ok: true });
+      }
+
+      return jsonResponse({ error: 'Method not allowed' }, 405);
+    }
+
+    // Serve static game assets from ./public
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+    return new Response('Not Found', { status: 404 });
+  }
+};

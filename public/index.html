@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>単一の聖紐 — Stage 1 体験版：朽ちた鐘楼聖堂</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body {
+    background: #050407;
+    color: #d8cfc4;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+    display: flex; justify-content: center; align-items: center;
+    width: 100vw; height: 100vh; overflow: hidden;
+  }
+  #phone-frame {
+    position: relative;
+    width: min(100vw, 62.5vh);
+    height: min(100vh, 160vw);
+    background: #0a080c;
+    border: 1px solid #2c242c;
+    box-shadow: 0 0 60px rgba(0,0,0,0.98);
+    overflow: hidden;
+  }
+  canvas#game {
+    display: block; width: 100%; height: 100%;
+  }
+
+  /* Top HUD */
+  #hud {
+    position: absolute; top: 8px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10;
+  }
+  .hud-left { width: 54%; }
+  .bar-outer {
+    height: 9px; background: rgba(10, 8, 12, 0.92);
+    border: 1px solid #594b45; margin-bottom: 4px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.8);
+  }
+  .bar-outer.st { height: 6px; width: 80%; }
+  #hp-fill { height: 100%; background: linear-gradient(90deg, #5e141c, #9e2432); transition: width 0.08s; }
+  #hp-fill.poisoned { background: linear-gradient(90deg, #2d5928, #63a845); }
+  #st-fill { height: 100%; background: linear-gradient(90deg, #7a6646, #c2a774); transition: width 0.06s; }
+  .status-row {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    font-size: 10px; color: #c7bcb0; text-shadow: 1px 1px 2px #000;
+  }
+  .key-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: rgba(18, 14, 20, 0.9); border: 1px solid #756146;
+    padding: 1px 5px; font-size: 10px; color: #e8cf9b;
+  }
+
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .shard-box {
+    background: rgba(12, 10, 15, 0.92); border: 1px solid #6b5842;
+    padding: 3px 8px; font-size: 11px; color: #e6cca0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.8);
+  }
+  .mini-btns { display: flex; gap: 4px; pointer-events: auto; }
+  .mbtn {
+    background: rgba(16, 13, 20, 0.9); border: 1px solid #4d4048;
+    color: #cfc4b8; padding: 2px 6px; font-size: 10px;
+    font-family: inherit; cursor: pointer; text-decoration: none;
+  }
+
+  /* Minimap */
+  #minimap {
+    position: absolute; top: 56px; right: 10px;
+    width: 78px; height: 64px;
+    background: rgba(8, 6, 10, 0.82);
+    border: 1px solid #4a3f46;
+    pointer-events: auto; cursor: pointer; z-index: 12;
+  }
+
+  /* Room Name Toast */
+  #room-toast {
+    position: absolute; top: 58px; left: 10px;
+    font-size: 11px; letter-spacing: 0.14em; color: #d8cfc4;
+    background: rgba(10, 8, 12, 0.72);
+    border-left: 2px solid #9e2432;
+    padding: 3px 8px; pointer-events: none; z-index: 9;
+    transition: opacity 0.4s;
+  }
+
+  /* Boss Bar */
+  #boss-hud {
+    position: absolute; bottom: 44px; left: 14px; right: 14px;
+    pointer-events: none; z-index: 12; opacity: 0; transition: opacity 0.4s;
+  }
+  #boss-name {
+    font-size: 12px; letter-spacing: 0.2em; color: #ebd7d7;
+    text-shadow: 0 2px 4px #000; margin-bottom: 3px; text-align: center;
+  }
+  #boss-bg { height: 8px; background: #12090d; border: 1px solid #7d2430; }
+  #boss-fill { height: 100%; background: linear-gradient(90deg, #5e0f1a, #b82538); width: 100%; }
+
+  /* Action Prompt (Shrine / Switch / Locked Door info) */
+  #action-btn {
+    position: absolute; bottom: 52px; left: 50%; transform: translateX(-50%);
+    background: rgba(16, 12, 18, 0.94); border: 1px solid #b89758;
+    color: #f0d7a3; padding: 8px 18px; font-size: 12px; letter-spacing: 0.14em;
+    display: none; cursor: pointer; z-index: 16; font-family: inherit;
+    box-shadow: 0 0 18px rgba(184, 151, 88, 0.3);
+    white-space: nowrap;
+  }
+
+  #info-toast {
+    position: absolute; bottom: 94px; left: 50%; transform: translateX(-50%);
+    background: rgba(12, 9, 14, 0.9); border: 1px solid #6b5842;
+    color: #e6d8c3; padding: 5px 12px; font-size: 11px; letter-spacing: 0.08em;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 15;
+    white-space: nowrap;
+  }
+  #info-toast.show { opacity: 1; }
+
+  #gesture-hint {
+    position: absolute; bottom: 8px; left: 0; right: 0;
+    text-align: center; font-size: 9.5px; color: rgba(216, 207, 196, 0.48);
+    letter-spacing: 0.04em; pointer-events: none; z-index: 8;
+  }
+
+  /* Center Banner */
+  #banner {
+    position: absolute; inset: 0; background: rgba(6, 4, 8, 0.8);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.45s; z-index: 25;
+    padding: 20px; text-align: center;
+  }
+  #banner.show { opacity: 1; }
+  #banner-h { font-size: 24px; letter-spacing: 0.24em; text-shadow: 0 0 20px rgba(160,25,40,0.7); }
+  #banner-p { font-size: 11.5px; color: #c7bab0; margin-top: 10px; line-height: 1.7; letter-spacing: 0.08em; }
+
+  /* Title / TOP Screen */
+  #title-screen {
+    position: absolute; inset: 0; z-index: 40;
+    background: radial-gradient(ellipse at 50% 28%, #26141d 0%, #0d0a11 58%, #050407 100%);
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    padding: 44px 24px 28px; text-align: center;
+    transition: opacity 0.65s ease;
+  }
+  #title-screen.hidden { opacity: 0; pointer-events: none; }
+  .title-art {
+    position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  }
+  .title-art-boss {
+    position: absolute; top: 10%; left: 50%; transform: translateX(-50%);
+    height: 54%; opacity: 0.24; filter: blur(0.6px) contrast(1.2) saturate(0.8);
+  }
+  .title-art-sister {
+    position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%);
+    height: 44%; opacity: 0.92; filter: drop-shadow(0 12px 24px #000);
+  }
+  .title-art-vignette {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(6,4,9,0.78) 0%, rgba(6,4,9,0.18) 42%, rgba(6,4,9,0.88) 82%, #050407 100%);
+  }
+  .title-head, .title-actions, .title-quote { position: relative; z-index: 2; }
+  .title-eyebrow {
+    font-size: 9.5px; letter-spacing: 0.34em; color: #b89758; margin-bottom: 8px;
+  }
+  .title-main {
+    font-size: 32px; letter-spacing: 0.28em; font-weight: 500;
+    color: #ede6dc; text-shadow: 0 0 24px rgba(161, 47, 63, 0.75), 0 3px 8px #000;
+    padding-left: 0.28em;
+  }
+  .title-latin {
+    font-size: 10px; letter-spacing: 0.45em; color: #9c8f84; margin-top: 4px;
+  }
+  .title-sub {
+    margin-top: 10px; font-size: 11px; letter-spacing: 0.16em; color: #d4b886;
+  }
+  .title-actions {
+    width: 100%; max-width: 248px; display: flex; flex-direction: column; gap: 10px;
+    margin-top: auto; margin-bottom: 14px;
+  }
+  .title-btn {
+    width: 100%; padding: 12px 16px; font-family: inherit; font-size: 13px;
+    letter-spacing: 0.22em; cursor: pointer;
+    background: linear-gradient(180deg, rgba(46, 16, 24, 0.92), rgba(20, 12, 18, 0.96));
+    border: 1px solid #b89758; color: #f2dfb0;
+    box-shadow: 0 0 22px rgba(184, 151, 88, 0.28);
+  }
+  .title-btn:active { transform: scale(0.98); }
+  .title-btn.sec {
+    padding: 9px 14px; font-size: 11.5px; letter-spacing: 0.12em;
+    background: rgba(16, 13, 20, 0.9); border: 1px solid #594b45; color: #d8cfc4;
+    box-shadow: none;
+  }
+  .title-quote {
+    font-size: 9.5px; color: rgba(216, 207, 196, 0.56); letter-spacing: 0.08em; line-height: 1.6;
+  }
+
+  /* Lore & Clear Modals */
+  #lore-modal, #clear-modal {
+    position: absolute; inset: 0; background: rgba(6, 4, 8, 0.88);
+    display: none; align-items: center; justify-content: center; z-index: 32;
+    padding: 18px;
+  }
+  #lore-modal.open, #clear-modal.open { display: flex; }
+  .lore-text {
+    font-size: 12px; color: #d8cfc4; line-height: 1.9; white-space: pre-line;
+    margin: 12px 0 16px; text-align: left; letter-spacing: 0.06em;
+  }
+  .clear-stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 14px;
+  }
+  .c-stat {
+    background: #17121c; border: 1px solid #473a42; padding: 8px; text-align: center;
+  }
+  .c-stat small { display: block; font-size: 10px; color: #9c8f84; margin-bottom: 3px; }
+  .c-stat b { font-size: 15px; color: #f2dfb0; }
+  .teaser-box {
+    background: rgba(24, 34, 40, 0.65); border: 1px solid #48606b;
+    padding: 9px 10px; font-size: 11px; color: #b8cdd6; line-height: 1.6;
+    margin-bottom: 12px; text-align: center;
+  }
+
+  /* Shrine Modal */
+  #modal {
+    position: absolute; inset: 0; background: rgba(6, 4, 8, 0.88);
+    display: none; align-items: center; justify-content: center; z-index: 30;
+  }
+  #modal.open { display: flex; }
+  .m-card {
+    width: 88%; background: #100d13; border: 1px solid #7a664b; padding: 16px;
+    box-shadow: 0 0 32px #000;
+  }
+  .m-title {
+    text-align: center; font-size: 15px; color: #e8cf9b; letter-spacing: 0.18em;
+    border-bottom: 1px solid #30262e; padding-bottom: 8px; margin-bottom: 10px;
+  }
+  .m-sub { text-align: center; font-size: 11.5px; color: #bfb3a4; margin-bottom: 12px; }
+  .m-btn {
+    width: 100%; background: #19141e; border: 1px solid #4d3f47; color: #dfd4c7;
+    padding: 8px 10px; margin-bottom: 7px; display: flex; justify-content: space-between;
+    font-family: inherit; font-size: 11.5px; cursor: pointer;
+  }
+  .m-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+  .m-btn.gold { border-color: #b89758; background: #261e14; color: #f5dda6; }
+  .m-msg { font-size: 10.5px; color: #9c8f84; text-align: center; margin: 6px 0 10px; line-height: 1.5; }
+  .m-close { width: 100%; background: transparent; border: 1px solid #42363d; color: #a89c90; padding: 7px; font-family: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="phone-frame">
+  <canvas id="game" width="480" height="768"></canvas>
+
+  <div id="hud">
+    <div class="hud-left">
+      <div class="bar-outer"><div id="hp-fill"></div></div>
+      <div class="bar-outer st"><div id="st-fill"></div></div>
+      <div class="status-row">
+        <span>Lv.<b id="lv-val">1</b></span>
+        <span id="keys-row"></span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="shard-box">髪束 <b id="shards-val">0</b></div>
+      <div class="mini-btns">
+        <button class="mbtn" id="btn-auth" style="border-color:#756146;color:#e8cf9b;">Googleログイン</button>
+        <button class="mbtn" id="btn-mute">音ON</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="room-toast">朽ちた鐘楼聖堂・入口</div>
+  <canvas id="minimap" width="78" height="64" title="マップ表示切替"></canvas>
+
+  <div id="boss-hud">
+    <div id="boss-name">鐘守の双尾司祭</div>
+    <div id="boss-bg"><div id="boss-fill"></div></div>
+  </div>
+
+  <div id="info-toast"></div>
+  <button id="action-btn">祠に祈る（セーブ・成長）</button>
+  <div id="gesture-hint">スライド: 移動 ｜ タップ: お辞儀 ｜ 長押し: 溜め回転 ｜ 素早く弾く: 回避</div>
+
+  <div id="banner"><div id="banner-h"></div><div id="banner-p"></div></div>
+
+  <div id="title-screen">
+    <div class="title-art">
+      <img class="title-art-boss" src="assets/boss_priestess.png" alt="">
+      <img class="title-art-sister" src="assets/sister_idle.png" alt="">
+      <div class="title-art-vignette"></div>
+      <canvas id="title-ash" width="240" height="384" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+    </div>
+    <div class="title-head">
+      <div class="title-eyebrow">DARK GOTHIC ACTION RPG</div>
+      <div class="title-main">単一の聖紐</div>
+      <div class="title-latin">MONO BRAID</div>
+      <div class="title-sub">— Stage 1 体験版：朽ちた鐘楼聖堂 —</div>
+    </div>
+    <div class="title-actions">
+      <button class="title-btn" id="btn-start">巡礼を始める</button>
+      <button class="title-btn sec" id="btn-title-auth">Googleでログイン（クラウド保存）</button>
+    </div>
+    <div class="title-quote">「一つに束ねられし魂は天へ昇り、二つに裂かれし魂は地を這う獣となる」</div>
+  </div>
+
+  <div id="lore-modal">
+    <div class="m-card">
+      <div class="m-title" id="lore-title">石碑</div>
+      <div class="lore-text" id="lore-body"></div>
+      <button class="m-close" id="lore-close">閉じる</button>
+    </div>
+  </div>
+
+  <div id="clear-modal">
+    <div class="m-card" style="border-color:#b89758;">
+      <div class="m-title" style="font-size:17px;">STAGE 1 CLEARED</div>
+      <div class="m-sub" style="color:#dec285;">第一の双尾を女神へ捧げた</div>
+      <div class="clear-stats">
+        <div class="c-stat"><small>到達レベル</small><b id="cl-lv">Lv.1</b></div>
+        <div class="c-stat"><small>探索部屋数</small><b id="cl-rooms">0 / 20</b></div>
+        <div class="c-stat"><small>死亡回数</small><b id="cl-deaths">0</b></div>
+        <div class="c-stat"><small>女神の恩寵</small><b id="cl-grace">未使用</b></div>
+      </div>
+      <div class="teaser-box">
+        女神像の瞳が冷たく光り、聖堂の地下より水音が響き始める――<br>
+        <b style="color:#e6d09c;">NEXT: Stage 2《水没せし洗礼神殿》（開発予定）</b>
+      </div>
+      <button class="m-btn gold" id="clear-continue" style="justify-content:center;">体験版を続けて探索する</button>
+    </div>
+  </div>
+
+  <div id="modal">
+    <div class="m-card">
+      <div class="m-title" id="m-title">単尾の女神の祠</div>
+      <div class="m-sub">所持髪束: <b id="m-shards">0</b> ｜ Lv.<b id="m-lv">1</b></div>
+      <button class="m-btn" id="m-save"><span>セーブ＆休息（HP全快・敵復活）</span><span id="c-save">髪束 10</span></button>
+      <button class="m-btn" id="m-hp"><span>生命力を高める (HP+10)</span><span id="c-hp">髪束 20</span></button>
+      <button class="m-btn" id="m-st"><span>持久力を高める (ST+6)</span><span id="c-st">髪束 20</span></button>
+      <button class="m-btn" id="m-atk"><span>髪力を高める (ATK+3)</span><span id="c-atk">髪束 20</span></button>
+      <button class="m-btn gold" id="m-grace" style="display:none;"><span id="lbl-grace">女神の恩寵を受け取る</span><span id="val-grace"></span></button>
+      <button class="m-btn gold" id="m-offer" style="display:none;"><span>鐘守の双尾を女神へ捧げる</span><span>奉納</span></button>
+      <div class="m-msg" id="m-msg">冷たい石像の女神が、ただ一本の束縛を強いている…</div>
+      <button class="m-close" id="m-close">祠から離れる</button>
+    </div>
+  </div>
+</div>
+
+<script src="firebase-config.js"></script>
+<script type="module" src="cloud-save.js"></script>
+<script src="audio.js"></script>
+<script src="sprites.js"></script>
+<script src="map.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

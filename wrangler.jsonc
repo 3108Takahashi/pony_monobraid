@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "monobraid-stage1-demo",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-26",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "FIREBASE_PROJECT_ID": "ponytailevo"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "monobraid-stage1-db",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    },
+    {
+      "binding": "PONY_EVO_DB",
+      "database_name": "ponytail-db",
+      "database_id": "affd4d13-a864-4bc9-a444-9c5d0181129d"
+    }
+  ]
+}
