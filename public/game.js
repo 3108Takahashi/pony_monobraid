@@ -6,7 +6,7 @@
   const audio = new DarkAudio();
 
   const { RW, RH, WALL, DOOR_W, DOOR_H, STAGE_META, buildStageRooms } = window.StageData;
-  const { S, PAL, px, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine, drawPillar, drawPew, drawSwitch, drawKey, drawNpc } = window.Sprites;
+  const { S, PAL, px, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine, drawPillar, drawPew, drawSwitch, drawKey } = window.Sprites;
 
   const SAVE_KEY = 'monobraid_stage1_v1';
 
@@ -559,16 +559,11 @@
     endingModal.classList.add('open');
   }
 
-  let npcTalkCounts = {}; // tracks dialogue line index per NPC
-
   function getContextAction() {
     const room = rooms[player.roomKey];
     const sp = stProg();
     if (room.shrine && Math.hypot(player.x - room.shrine.x, player.y - room.shrine.y) < 34) {
       return { type: 'shrine', shrine: room.shrine };
-    }
-    if (room.npc && Math.hypot(player.x - room.npc.x, player.y - room.npc.y) < 30) {
-      return { type: 'npc', npc: room.npc };
     }
     if (room.sw && !sp.switches[room.sw.id] && Math.hypot(player.x - room.sw.x, player.y - room.sw.y) < 26) {
       return { type: 'switch', sw: room.sw };
@@ -584,15 +579,6 @@
     if (!act) return;
     if (act.type === 'shrine') {
       openShrineModal(act.shrine);
-    } else if (act.type === 'npc') {
-      modalOpen = true;
-      audio.shrineChime();
-      const k = `${world.stage}:${act.npc.name}`;
-      const idx = (npcTalkCounts[k] || 0) % act.npc.lines.length;
-      npcTalkCounts[k] = idx + 1;
-      document.getElementById('lore-title').textContent = `${act.npc.name} (${idx + 1}/${act.npc.lines.length})`;
-      document.getElementById('lore-body').textContent = act.npc.lines[idx];
-      loreModal.classList.add('open');
     } else if (act.type === 'lore') {
       modalOpen = true;
       audio.shrineChime();
@@ -1436,7 +1422,6 @@
     if (act && player.state !== 'dead' && !modalOpen && !transition && !titleOpen) {
       actionBtn.style.display = 'block';
       actionBtn.textContent = act.type === 'shrine' ? `${act.shrine.label}に祈る`
-        : act.type === 'npc' ? `${act.npc.name}に話しかける`
         : act.type === 'lore' ? `${act.lore.title}を読む`
         : `${act.sw.label}を押す`;
     } else {
@@ -1539,11 +1524,6 @@
     // Shrine
     if (room.shrine) {
       drawShrine(ctx, room.shrine.x, room.shrine.y, time, sp.lastShrineRoom === room.key);
-    }
-
-    // Friendly Lore NPC
-    if (room.npc) {
-      drawNpc(ctx, room.npc.x, room.npc.y, room.npc.kind, time);
     }
 
     // Collectible item

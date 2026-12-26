@@ -630,47 +630,8 @@ window.Sprites = (() => {
     px(ctx, cx + 2, cy + 9, 5, 2, hi);
   }
 
-  // Gothic Seated/Cloaked NPC Figure (with subtle pale-gold speech indicator)
-  function drawNpc(ctx, wx, wy, kind, time) {
-    const cx = Math.round(wx * S);
-    const cy = Math.round(wy * S);
-    const breathe = Math.sin(time * 2.2) * 1.2;
-
-    // Ground shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.beginPath(); ctx.ellipse(cx, cy + 12, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-
-    // Soft pale-gold lantern aura so NPC is clearly friendly
-    const g = ctx.createRadialGradient(cx, cy - 6, 2, cx, cy - 6, 30);
-    g.addColorStop(0, 'rgba(222, 194, 133, 0.22)');
-    g.addColorStop(1, 'rgba(222, 194, 133, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(cx, cy - 6, 30, 0, Math.PI * 2); ctx.fill();
-
-    const cloak = kind === 'ancient' ? '#243045' : kind === 'inquisitor' ? '#36271d' : kind === 'pilgrim' ? '#1c2b33' : '#26212e';
-    const trim = kind === 'ancient' ? '#b8d4f0' : PAL.gold2;
-
-    // Cloak & hunched shoulders
-    px(ctx, cx - 12, cy - 14 + breathe, 24, 25, PAL.ink);
-    px(ctx, cx - 10, cy - 13 + breathe, 20, 23, cloak);
-    px(ctx, cx - 2, cy - 12 + breathe, 4, 20, trim);
-    // Hooded head
-    px(ctx, cx - 8, cy - 27 + breathe, 16, 15, PAL.ink);
-    px(ctx, cx - 7, cy - 26 + breathe, 14, 13, cloak);
-    px(ctx, cx - 4, cy - 22 + breathe, 8, 8, PAL.bone2);
-    // Blindfold or solemn shadow over eyes
-    px(ctx, cx - 4, cy - 20 + breathe, 8, 2, kind === 'monk' ? PAL.bone4 : PAL.ink);
-
-    // Floating pale-gold ellipsis indicator ("…")
-    const bob = Math.sin(time * 3.5) * 2.5;
-    px(ctx, cx - 7, cy - 39 + bob, 14, 7, 'rgba(12,10,16,0.85)');
-    px(ctx, cx - 5, cy - 36 + bob, 2, 2, PAL.gold3);
-    px(ctx, cx - 1, cy - 36 + bob, 2, 2, PAL.gold3);
-    px(ctx, cx + 3, cy - 36 + bob, 2, 2, PAL.gold3);
-  }
-
   return {
     S, PAL, px, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine,
-    drawPillar, drawPew, drawSwitch, drawKey, drawNpc
+    drawPillar, drawPew, drawSwitch, drawKey
   };
 })();
