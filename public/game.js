@@ -237,10 +237,10 @@
   }
 
   function createEnemyInstance(def, id) {
-    const stMult = endless.active ? (1.6 + (endless.floor - 1) * 0.34) : (1 + (world.stage - 1) * 0.28);
-    const atkMult = endless.active ? (1.3 + (endless.floor - 1) * 0.20) : (1 + (world.stage - 1) * 0.16);
-    const spdMult = endless.active ? Math.min(1.45, 1.06 + (endless.floor - 1) * 0.04) : 1.0;
-    const dropMult = endless.active ? (1.5 + (endless.floor - 1) * 0.35) : (1 + (world.stage - 1) * 0.45);
+    const stMult = endless.active ? (1.05 + (endless.floor - 1) * 0.34) : (1 + (world.stage - 1) * 0.28);
+    const atkMult = endless.active ? (1.0 + (endless.floor - 1) * 0.18) : (1 + (world.stage - 1) * 0.16);
+    const spdMult = endless.active ? Math.min(1.45, 1.04 + (endless.floor - 1) * 0.04) : 1.0;
+    const dropMult = endless.active ? (1.2 + (endless.floor - 1) * 0.35) : (1 + (world.stage - 1) * 0.45);
     if (def.kind === 'boss') {
       return {
         id, boss: true, kind: 'boss', stageTheme: curStageMeta.theme,
@@ -514,11 +514,12 @@
       endless.active = true;
       endless.floor = 1;
       endless.kills = 0;
-      if (isEndlessPreview && player.level < 5) {
-        player.level = 5; player.maxHp = 125; player.maxSt = 84; player.atk = 32;
-      }
-      player.hp = player.maxHp;
-      player.st = player.maxSt;
+      // Always start Endless Mode fresh at Lv.1 (roguelike progression per run)
+      player.level = 1;
+      player.maxHp = 85; player.hp = 85;
+      player.maxSt = 60; player.st = 60;
+      player.atk = 20;
+      player.shards = 0;
       player.poisonTimer = 0;
       player.state = 'idle';
     } else {
