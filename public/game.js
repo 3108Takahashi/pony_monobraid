@@ -612,12 +612,13 @@
       } else if (t < 3.95) {
         // Phase 2: Divine Retribution striking the Twin-Tail Cultists!
         cap.textContent = 'ポニーテールの女神の天罰が、ツインテール教を焼き払う――';
-        for (const st of strikeTimes) {
+        for (let si = 0; si < strikeTimes.length; si++) {
+          const st = strikeTimes[si];
           if (t >= st && !firedStrikes.has(st)) {
             firedStrikes.add(st);
-            flash = 0.95; csShake = 18;
-            audio.severTail();
-            audio.playNoise(0.45, 260, 0.24);
+            flash = si === 2 ? 1.0 : 0.92;
+            csShake = si === 2 ? 24 : 18;
+            audio.thunderStrike(si === 2 ? 1.25 : 1.0);
           }
         }
         const p = (t - 1.15) / 2.8;

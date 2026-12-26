@@ -253,6 +253,71 @@ class DarkAudio {
     setTimeout(() => this.playTone(110, 55, 0.7, 'triangle', 0.18), 150);
   }
 
+  // Massive multi-layered cathedral thunderclap + sky-splitting crack + rolling sub-bass rumble
+  thunderStrike(intensity = 1.0) {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const sr = this.ctx.sampleRate;
+
+    // 1. Blinding sharp electric crack (high-frequency snap)
+    const crackLen = Math.floor(sr * 0.14);
+    const crackBuf = this.ctx.createBuffer(1, crackLen, sr);
+    const cd = crackBuf.getChannelData(0);
+    for (let i = 0; i < crackLen; i++) {
+      cd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / crackLen, 2.2);
+    }
+    const crackSrc = this.ctx.createBufferSource();
+    crackSrc.buffer = crackBuf;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(1900, now);
+    const crackGain = this.ctx.createGain();
+    crackGain.gain.setValueAtTime(0.45 * intensity, now);
+    crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    crackSrc.connect(hp); hp.connect(crackGain); crackGain.connect(this.ctx.destination);
+    crackSrc.start(now);
+
+    // 2. Sky-tearing mid-range roar (sweeping lowpass + rolling thunder modulation)
+    const roarDur = 1.75 * intensity;
+    const roarLen = Math.floor(sr * roarDur);
+    const roarBuf = this.ctx.createBuffer(1, roarLen, sr);
+    const rd = roarBuf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < roarLen; i++) {
+      const t = i / sr;
+      // Brown-ish heavy noise with rolling echo swells
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.08 * white) / 1.08;
+      const env = Math.exp(-t * 1.55) * (0.72 + 0.28 * Math.sin(t * 19) * Math.cos(t * 7));
+      rd[i] = Math.max(-1, Math.min(1, (white * 0.35 + lastOut * 2.8) * env));
+    }
+    const roarSrc = this.ctx.createBufferSource();
+    roarSrc.buffer = roarBuf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(920, now);
+    lp.frequency.exponentialRampToValueAtTime(110, now + roarDur * 0.85);
+    const roarGain = this.ctx.createGain();
+    roarGain.gain.setValueAtTime(0.68 * intensity, now);
+    roarGain.gain.exponentialRampToValueAtTime(0.002, now + roarDur);
+    roarSrc.connect(lp); lp.connect(roarGain); roarGain.connect(this.ctx.destination);
+    roarSrc.start(now + 0.015);
+
+    // 3. Chest-rattling sub-bass impact shockwave (68Hz -> 24Hz)
+    const subOsc = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    subOsc.type = 'triangle';
+    subOsc.frequency.setValueAtTime(72, now);
+    subOsc.frequency.exponentialRampToValueAtTime(24, now + 1.15);
+    subGain.gain.setValueAtTime(0.46 * intensity, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+    subOsc.connect(subGain); subGain.connect(this.ctx.destination);
+    subOsc.start(now);
+    subOsc.stop(now + 1.3);
+  }
+
   death() {
     this.playTone(110, 45, 0.9, 'sawtooth', 0.15);
     this.playTone(82, 36, 1.1, 'triangle', 0.18);
