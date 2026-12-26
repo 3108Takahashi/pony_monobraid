@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "monobraid-stage1-demo",
+  "name": "monobraid",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-26",
   "assets": {
