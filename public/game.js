@@ -513,6 +513,135 @@
     advanceToStage(world.stage + 1);
   };
   document.getElementById('end-close').onclick = () => { modalOpen = false; endingModal.classList.remove('open'); };
+  document.getElementById('end-replay').onclick = () => {
+    endingModal.classList.remove('open');
+    playDivineRetributionCutscene();
+  };
+
+  // Preload ending cutscene illustrations
+  const csWrathImg = new Image(); csWrathImg.src = 'assets/ending_wrath.jpg';
+  const csDawnImg = new Image(); csDawnImg.src = 'assets/clear_stage4.jpg';
+
+  function playDivineRetributionCutscene() {
+    modalOpen = true;
+    const overlay = document.getElementById('ending-cutscene');
+    const csCanvas = document.getElementById('cutscene-canvas');
+    const c = csCanvas.getContext('2d');
+    const cap = document.getElementById('cutscene-caption');
+    overlay.classList.add('open');
+
+    const W = 480, H = 768;
+    const embers = Array.from({ length: 48 }, () => ({
+      x: Math.random() * W, y: H * (0.45 + Math.random() * 0.55),
+      vx: (Math.random() - 0.5) * 45, vy: -45 - Math.random() * 95,
+      s: 2 + Math.random() * 3, gold: Math.random() > 0.35
+    }));
+    const strikeTimes = [1.15, 2.05, 2.90];
+    const firedStrikes = new Set();
+    let flash = 0, csShake = 0, t = 0;
+    let prev = performance.now();
+
+    audio.setBgm('none');
+    audio.bellToll();
+
+    function drawBolt(x0, y0, x1, y1) {
+      c.save();
+      c.strokeStyle = '#fff8dc'; c.lineWidth = 4;
+      c.shadowColor = '#f2d085'; c.shadowBlur = 18;
+      c.beginPath(); c.moveTo(x0, y0);
+      const segs = 9;
+      for (let i = 1; i < segs; i++) {
+        const f = i / segs;
+        c.lineTo(x0 + (x1 - x0) * f + (Math.random() - 0.5) * 34, y0 + (y1 - y0) * f);
+      }
+      c.lineTo(x1, y1); c.stroke();
+      c.restore();
+    }
+
+    function drawCoverImg(im, zoom, alpha, sx, sy) {
+      if (!im.complete || !im.naturalWidth) return;
+      c.save();
+      c.globalAlpha = alpha;
+      const ar = im.naturalWidth / im.naturalHeight;
+      const drawH = H * zoom;
+      const drawW = drawH * ar;
+      c.drawImage(im, (W - drawW) / 2 + sx, (H - drawH) / 2 + sy, drawW, drawH);
+      c.restore();
+    }
+
+    function step(now) {
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      t += dt;
+      flash = Math.max(0, flash - dt * 2.4);
+      csShake = Math.max(0, csShake - dt * 38);
+
+      c.fillStyle = '#050407';
+      c.fillRect(0, 0, W, H);
+      const sx = (Math.random() - 0.5) * csShake;
+      const sy = (Math.random() - 0.5) * csShake;
+
+      if (t < 1.15) {
+        // Phase 1: 4 crimson-gold orbs spiraling into divine sigil
+        cap.textContent = '四つの双尾が、女神の祭壇へ捧げられた――';
+        const p = t / 1.15;
+        const rad = 140 * (1 - p);
+        for (let i = 0; i < 4; i++) {
+          const a = p * Math.PI * 3.5 + (i * Math.PI) / 2;
+          const ox = W / 2 + Math.cos(a) * rad;
+          const oy = H * 0.44 + Math.sin(a) * rad;
+          c.fillStyle = '#dec285';
+          c.beginPath(); c.arc(ox, oy, 8 + p * 8, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#a12f3f';
+          c.beginPath(); c.arc(ox, oy, 4 + p * 4, 0, Math.PI * 2); c.fill();
+        }
+      } else if (t < 3.95) {
+        // Phase 2: Divine Retribution striking the Twin-Tail Cultists!
+        cap.textContent = 'ポニーテールの女神の天罰が、ツインテール教を焼き払う――';
+        for (const st of strikeTimes) {
+          if (t >= st && !firedStrikes.has(st)) {
+            firedStrikes.add(st);
+            flash = 0.95; csShake = 18;
+            audio.severTail();
+            audio.playNoise(0.45, 260, 0.24);
+          }
+        }
+        const p = (t - 1.15) / 2.8;
+        drawCoverImg(csWrathImg, 1.0 + p * 0.14, 1, sx, sy);
+        if (flash > 0.35) {
+          drawBolt(W * 0.52, 40, W * (0.25 + Math.random() * 0.5), H * 0.72);
+          drawBolt(W * 0.48, 40, W * (0.2 + Math.random() * 0.6), H * 0.68);
+        }
+        // Rising incineration embers
+        for (const e of embers) {
+          e.x += e.vx * dt; e.y += e.vy * dt;
+          if (e.y < 0) { e.y = H; e.x = Math.random() * W; }
+          c.fillStyle = e.gold ? 'rgba(242, 223, 176, 0.85)' : 'rgba(210, 75, 65, 0.8)';
+          c.fillRect(e.x, e.y, e.s, e.s);
+        }
+      } else {
+        // Phase 3: Radiant crossfade into First Dawn (clear_stage4.jpg)
+        cap.textContent = '幾百年ぶりかの朝日が、救われた世界へ差し込む――';
+        const p = Math.min(1, (t - 3.95) / 1.65);
+        if (p < 0.08 && flash < 0.5) { flash = 0.85; audio.shrineChime(); }
+        drawCoverImg(csWrathImg, 1.14, 1 - p, 0, 0);
+        drawCoverImg(csDawnImg, 1.06 - p * 0.06, p, 0, 0);
+      }
+
+      if (flash > 0) {
+        c.fillStyle = `rgba(255, 245, 215, ${flash * 0.82})`;
+        c.fillRect(0, 0, W, H);
+      }
+
+      if (t < 5.7) {
+        requestAnimationFrame(step);
+      } else {
+        overlay.classList.remove('open');
+        openEndingModal();
+      }
+    }
+    requestAnimationFrame(step);
+  }
 
   function advanceToStage(nextStage) {
     if (nextStage > 4) return;
@@ -696,7 +825,7 @@
     audio.severTail();
     const sh = rooms[player.roomKey].shrine;
     if (sh) burst(sh.x, sh.y, PAL.gold2, 32, 95);
-    if (world.stage >= 4) openEndingModal();
+    if (world.stage >= 4) playDivineRetributionCutscene();
     else openClearModal();
   };
   document.getElementById('m-next-stage').onclick = () => {
