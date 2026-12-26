@@ -673,9 +673,7 @@
   };
   document.getElementById('gal-play-ending').onclick = () => {
     galleryModal.classList.remove('open');
-    titleOpen = false;
-    titleScreen.classList.add('hidden');
-    playDivineRetributionCutscene();
+    playDivineRetributionCutscene(true);
   };
   document.getElementById('gal-close').onclick = () => {
     galleryModal.classList.remove('open');
@@ -813,7 +811,7 @@
   const csWrathImg = new Image(); csWrathImg.src = 'assets/ending_wrath.jpg';
   const csDawnImg = new Image(); csDawnImg.src = 'assets/clear_stage4.jpg';
 
-  function playDivineRetributionCutscene() {
+  function playDivineRetributionCutscene(fromGallery = false) {
     modalOpen = true;
     const overlay = document.getElementById('ending-cutscene');
     const csCanvas = document.getElementById('cutscene-canvas');
@@ -929,7 +927,12 @@
         requestAnimationFrame(step);
       } else {
         overlay.classList.remove('open');
-        openEndingModal();
+        if (fromGallery) {
+          galleryModal.classList.add('open');
+          audio.setBgm('title');
+        } else {
+          openEndingModal();
+        }
       }
     }
     requestAnimationFrame(step);
