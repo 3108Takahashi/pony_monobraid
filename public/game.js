@@ -1116,7 +1116,7 @@
   }
 
   function lvCost() { return 20 + (player.level - 1) * 18; }
-  function saveCost() { return 10 + (player.level - 1) * 9; }
+  function saveCost() { return endless.active ? 10 : (10 + (player.level - 1) * 9); }
   function refreshModal() {
     const sp = stProg();
     document.getElementById('m-shards').textContent = player.shards;
