@@ -684,6 +684,34 @@
     audio.setBgm('title');
   };
 
+  // Fullscreen Lightbox for Gallery & Stage Clear / Ending artworks
+  const artLightbox = document.getElementById('art-lightbox');
+  const artLightboxImg = document.getElementById('art-lightbox-img');
+  const artLightboxCap = document.getElementById('art-lightbox-cap');
+  function openArtLightbox(src, caption = '') {
+    if (!artLightbox) return;
+    artLightboxImg.src = src;
+    artLightboxCap.textContent = caption;
+    artLightbox.classList.add('open');
+  }
+  if (artLightbox) {
+    artLightbox.onclick = () => artLightbox.classList.remove('open');
+  }
+  document.getElementById('gal-img').onclick = () => {
+    const a = GALLERY_ARTS[galArtIdx];
+    openArtLightbox(a.src, `${a.title} — ${a.desc}`);
+  };
+  const clArtEl = document.getElementById('cl-art');
+  if (clArtEl) {
+    clArtEl.style.cursor = 'zoom-in';
+    clArtEl.onclick = () => openArtLightbox(clArtEl.src, document.getElementById('cl-title').textContent);
+  }
+  const endArtEl = document.getElementById('end-art');
+  if (endArtEl) {
+    endArtEl.style.cursor = 'zoom-in';
+    endArtEl.onclick = () => openArtLightbox(endArtEl.src, 'ポニーテールの女神の天罰 — 最終エンディング');
+  }
+
   document.getElementById('btn-mute').onclick = e => {
     audio.setMuted(!audio.muted);
     e.target.textContent = audio.muted ? '音OFF' : '音ON';
