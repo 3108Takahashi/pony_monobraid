@@ -5,10 +5,10 @@
   "type": "module",
   "description": "単一の聖紐 Stage 1 体験版 (Cloudflare Workers + D1 + Firebase Google Auth)",
   "scripts": {
-    "dev": "npx wrangler dev",
+    "dev": "npx wrangler pages dev public",
     "db:create": "npx wrangler d1 create monobraid-stage1-db",
     "db:migrate:local": "npx wrangler d1 migrations apply monobraid-stage1-db --local",
     "db:migrate:remote": "npx wrangler d1 migrations apply monobraid-stage1-db --remote",
-    "deploy": "npx wrangler deploy"
+    "deploy": "npx wrangler pages deploy public --project-name=monobraid"
   }
 }

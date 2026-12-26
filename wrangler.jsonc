@@ -1,12 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "monobraid",
-  "main": "src/worker.js",
   "compatibility_date": "2026-12-26",
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS"
-  },
+  "pages_build_output_dir": "./public",
   "vars": {
     "FIREBASE_PROJECT_ID": "ponytailevo"
   },
