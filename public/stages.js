@@ -627,7 +627,7 @@ window.StageData = (() => {
           pillars,
           pews,
           zones,
-          shrine: null, // NO save points in Endless Mode!
+          shrine: isStart ? { x: 120, y: 158, id: `endless_shrine_${f}`, label: `B${f}Fの祠` } : null,
           item: null,
           sw: null,
           lore: null,

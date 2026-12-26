@@ -523,9 +523,7 @@
       player.state = 'idle';
     } else {
       endless.floor = floorNum;
-      player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.2));
       player.st = player.maxSt;
-      player.poisonTimer = 0;
       player.state = 'idle';
     }
 
@@ -898,12 +896,16 @@
     const sc = saveCost();
     document.getElementById('c-save').textContent = `髪束 ${sc}`;
     document.getElementById('m-save').disabled = player.shards < sc;
+    const saveLbl = document.querySelector('#m-save span');
+    if (saveLbl) {
+      saveLbl.textContent = endless.active ? '休息して回復（HP全快・セーブ不可）' : 'セーブ＆休息（HP全快・敵復活）';
+    }
     for (const k of ['hp', 'st', 'atk']) {
       document.getElementById(`c-${k}`).textContent = `髪束 ${c}`;
       document.getElementById(`m-${k}`).disabled = player.shards < c;
     }
     const graceBtn = document.getElementById('m-grace');
-    if (ponyEvoStatus && ponyEvoStatus.found && ponyEvoStatus.bonus) {
+    if (!endless.active && ponyEvoStatus && ponyEvoStatus.found && ponyEvoStatus.bonus) {
       const claimed = !!(world.graceClaimedStages && world.graceClaimedStages[`stage${world.stage}`]);
       graceBtn.style.display = 'flex';
       graceBtn.disabled = claimed;
@@ -915,11 +917,11 @@
       graceBtn.style.display = 'none';
     }
     const offerBtn = document.getElementById('m-offer');
-    offerBtn.style.display = sp.heldBossTail ? 'flex' : 'none';
+    offerBtn.style.display = (!endless.active && sp.heldBossTail) ? 'flex' : 'none';
     document.getElementById('lbl-offer').textContent = `${curStageMeta.bossTailName}を女神へ捧げる`;
 
     const nextBtn = document.getElementById('m-next-stage');
-    if (sp.bossTailOffered && world.stage < 4) {
+    if (!endless.active && sp.bossTailOffered && world.stage < 4) {
       nextBtn.style.display = 'flex';
       document.getElementById('lbl-next-stage').textContent = `Stage ${world.stage + 1}《${STAGE_META[world.stage + 1].name}》へ旅立つ`;
     } else {
@@ -931,9 +933,11 @@
     modalOpen = true;
     audio.shrineChime();
     document.getElementById('m-title').textContent = `女神の祠 — ${shrine.label}`;
-    const evoNote = (ponyEvoStatus && ponyEvoStatus.found)
-      ? `女神の信仰レベル: Lv.${ponyEvoStatus.level}（${ponyEvoStatus.bonus?.label || ''}）`
-      : 'ポニーテールの女神像が、静かに祈りを聞き届けている…';
+    const evoNote = endless.active
+      ? '地下隠れ家の祠。髪束を捧げて回復・成長できる（セーブ不可）'
+      : (ponyEvoStatus && ponyEvoStatus.found)
+        ? `女神の信仰レベル: Lv.${ponyEvoStatus.level}（${ponyEvoStatus.bonus?.label || ''}）`
+        : 'ポニーテールの女神像が、静かに祈りを聞き届けている…';
     document.getElementById('m-msg').textContent = evoNote;
     refreshModal();
     modal.classList.add('open');
@@ -945,12 +949,17 @@
     player.shards -= sc;
     player.hp = player.maxHp; player.st = player.maxSt;
     player.poisonTimer = 0;
+    audio.shrineChime();
+    if (endless.active) {
+      document.getElementById('m-msg').textContent = '髪束を捧げて傷と毒を癒やした（地下隠れ家ではセーブ不可）';
+      refreshModal();
+      return;
+    }
     const room = rooms[player.roomKey];
     const sp = stProg();
     sp.lastShrineRoom = player.roomKey;
     sp.lastShrinePos = { x: room.shrine.x, y: room.shrine.y + 34 };
     saveGame();
-    audio.shrineChime();
     document.getElementById('m-msg').textContent = '髪束を捧げ記録を刻んだ。聖堂の異端者たちが蘇る…';
     refreshModal();
   };
@@ -962,7 +971,8 @@
     if (k === 'hp') { player.maxHp += 10; player.hp = player.maxHp; }
     if (k === 'st') { player.maxSt += 6; player.st = player.maxSt; }
     if (k === 'atk') { player.atk += 3; }
-    saveGame(); audio.shrineChime();
+    if (!endless.active) saveGame();
+    audio.shrineChime();
     document.getElementById('m-msg').textContent = 'ポニーテールに聖なる女神の加護が宿った。';
     refreshModal();
   }
