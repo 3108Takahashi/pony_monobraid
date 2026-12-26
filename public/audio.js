@@ -6,7 +6,8 @@ class DarkAudio {
     this.bgmMode = 'none'; // 'none' | 'title' | 'explore' | 'boss'
     this.bgmTimer = null;
     this.bgmStep = 0;
-    this.bossTrack = null;
+    this.bossTracks = {};
+    this.bossTheme = 'cathedral';
     this.titleTrack = null;
     this.endingTrack = null;
   }
@@ -31,14 +32,29 @@ class DarkAudio {
     return this.titleTrack;
   }
 
-  ensureBossTrack() {
-    if (!this.bossTrack) {
-      this.bossTrack = new Audio('assets/boss_bgm.mp3');
-      this.bossTrack.loop = true;
-      this.bossTrack.volume = 0.55;
-      this.bossTrack.preload = 'auto';
+  ensureBossTrack(theme = 'cathedral') {
+    const key = ({ cathedral: 'cathedral', water: 'water', desert: 'desert', snow: 'snow' })[theme] || 'cathedral';
+    if (!this.bossTracks[key]) {
+      const src = {
+        cathedral: 'assets/boss_bgm.mp3',
+        water: 'assets/boss_bgm2.mp3',
+        desert: 'assets/boss_bgm3.mp3',
+        snow: 'assets/boss_bgm4.mp3'
+      }[key];
+      const tr = new Audio(src);
+      tr.loop = true;
+      tr.volume = 0.55;
+      tr.preload = 'auto';
+      this.bossTracks[key] = tr;
     }
-    return this.bossTrack;
+    return this.bossTracks[key];
+  }
+
+  stopAllBossTracks() {
+    for (const k of Object.keys(this.bossTracks)) {
+      this.bossTracks[k].pause();
+      this.bossTracks[k].currentTime = 0;
+    }
   }
 
   init() {
@@ -56,11 +72,11 @@ class DarkAudio {
     this.muted = m;
     if (m) {
       this.stopBgmTimer();
-      if (this.bossTrack) this.bossTrack.pause();
+      for (const k of Object.keys(this.bossTracks)) this.bossTracks[k].pause();
       if (this.titleTrack) this.titleTrack.pause();
       if (this.endingTrack) this.endingTrack.pause();
     } else if (this.bgmMode === 'boss') {
-      this.ensureBossTrack().play().catch(() => {});
+      this.ensureBossTrack(this.bossTheme).play().catch(() => {});
     } else if (this.bgmMode === 'title') {
       this.ensureTitleTrack().play().catch(() => {});
     } else if (this.bgmMode === 'ending') {
@@ -70,13 +86,16 @@ class DarkAudio {
     }
   }
 
-  setBgm(mode) {
-    if (this.bgmMode === mode) {
-      // Retry play if browser autoplay previously blocked title/ending track
+  setBgm(mode, theme = 'cathedral') {
+    if (this.bgmMode === mode && (mode !== 'boss' || this.bossTheme === theme)) {
+      // Retry play if browser autoplay previously blocked title/ending/boss track
       if (mode === 'title' && !this.muted && this.titleTrack && this.titleTrack.paused) {
         this.titleTrack.play().catch(() => {});
       } else if (mode === 'ending' && !this.muted && this.endingTrack && this.endingTrack.paused) {
         this.endingTrack.play().catch(() => {});
+      } else if (mode === 'boss' && !this.muted) {
+        const bt = this.ensureBossTrack(this.bossTheme);
+        if (bt.paused) bt.play().catch(() => {});
       }
       return;
     }
@@ -84,7 +103,7 @@ class DarkAudio {
     this.bgmStep = 0;
     this.stopBgmTimer();
     if (mode === 'title') {
-      if (this.bossTrack) { this.bossTrack.pause(); this.bossTrack.currentTime = 0; }
+      this.stopAllBossTracks();
       if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
       const track = this.ensureTitleTrack();
       track.currentTime = 0;
@@ -92,18 +111,20 @@ class DarkAudio {
     } else if (mode === 'boss') {
       if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
       if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
-      const track = this.ensureBossTrack();
+      this.stopAllBossTracks();
+      this.bossTheme = theme || 'cathedral';
+      const track = this.ensureBossTrack(this.bossTheme);
       track.currentTime = 0;
       if (!this.muted) track.play().catch(() => {});
     } else if (mode === 'ending') {
       if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
-      if (this.bossTrack) { this.bossTrack.pause(); this.bossTrack.currentTime = 0; }
+      this.stopAllBossTracks();
       const track = this.ensureEndingTrack();
       track.currentTime = 0;
       if (!this.muted) track.play().catch(() => {});
     } else {
       if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
-      if (this.bossTrack) { this.bossTrack.pause(); this.bossTrack.currentTime = 0; }
+      this.stopAllBossTracks();
       if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
       if (mode !== 'none' && !this.muted) {
         this.startBgmLoop();
