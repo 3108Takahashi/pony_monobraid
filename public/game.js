@@ -913,9 +913,11 @@
     const sc = saveCost();
     document.getElementById('c-save').textContent = `髪束 ${sc}`;
     document.getElementById('m-save').disabled = player.shards < sc;
+    const restBtn = document.getElementById('m-rest');
+    if (restBtn) restBtn.style.display = endless.active ? 'none' : 'flex';
     const saveLbl = document.querySelector('#m-save span');
     if (saveLbl) {
-      saveLbl.textContent = endless.active ? '休息して回復（HP全快・セーブ不可）' : 'セーブ＆休息（HP全快・敵復活）';
+      saveLbl.textContent = endless.active ? '休息して回復（HP全快・セーブ不可）' : 'セーブする（記録保存・復活地点更新）';
     }
     for (const k of ['hp', 'st', 'atk']) {
       document.getElementById(`c-${k}`).textContent = `髪束 ${c}`;
@@ -960,12 +962,22 @@
     modal.classList.add('open');
   }
 
+  document.getElementById('m-rest').onclick = () => {
+    if (endless.active) return;
+    player.hp = player.maxHp; player.st = player.maxSt;
+    player.poisonTimer = 0; player.poisonTick = 0;
+    slainInRun = {};
+    audio.shrineChime();
+    document.getElementById('m-msg').textContent = '祠の前で休息し傷を癒やした。聖堂の異端者たちが蘇る…（未セーブ）';
+    refreshModal();
+  };
+
   document.getElementById('m-save').onclick = () => {
     const sc = saveCost();
     if (player.shards < sc) return;
     player.shards -= sc;
     player.hp = player.maxHp; player.st = player.maxSt;
-    player.poisonTimer = 0;
+    player.poisonTimer = 0; player.poisonTick = 0;
     audio.shrineChime();
     if (endless.active) {
       document.getElementById('m-msg').textContent = '髪束を捧げて傷と毒を癒やした（地下隠れ家ではセーブ不可）';
@@ -978,7 +990,7 @@
     sp.lastShrineRoom = player.roomKey;
     sp.lastShrinePos = { x: room.shrine.x, y: room.shrine.y + 34 };
     saveGame();
-    document.getElementById('m-msg').textContent = '髪束を捧げ記録を刻んだ。聖堂の異端者たちが蘇る…';
+    document.getElementById('m-msg').textContent = '髪束を捧げ記録と復活地点を刻んだ。聖堂の異端者たちが蘇る…';
     refreshModal();
   };
 
