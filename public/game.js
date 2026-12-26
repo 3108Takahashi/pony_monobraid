@@ -1291,7 +1291,7 @@
       }
       if (player.poisonTick >= 3.0) {
         player.poisonTick -= 3.0;
-        const pDmg = Math.max(1, Math.round(player.maxHp * 0.01));
+        const pDmg = Math.max(2, Math.round(player.maxHp * 0.02));
         player.hp = Math.max(0, player.hp - pDmg);
         dmgNums.push({ x: player.x, y: player.y - 16, vy: -20, text: `-${pDmg}`, life: 0.6, col: '#9ef078' });
         if (player.hp <= 0) {
