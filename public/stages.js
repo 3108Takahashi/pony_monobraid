@@ -835,10 +835,11 @@ window.StageData = (() => {
           const validSlots = shuffle(enemySpawnSlots.filter(s => !overlapsSolid(s.x, s.y, solids)));
           if (isStair) {
             const count = Math.min(validSlots.length, Math.min(8, 4 + f));
-            // Every 3rd floor includes a floor-guardian Boss Warden in the stair room!
+            // Every 3rd floor includes a floor-guardian Boss Warden in the stair room (with light escort so it stays fair!)
             if (f % 3 === 0) {
               enemies.push({ kind: 'boss', x: 120, y: 142 });
-              for (let i = 0; i < Math.min(validSlots.length, Math.min(5, 2 + Math.floor(f / 2))); i++) {
+              const escortCnt = Math.min(validSlots.length, f >= 6 ? 2 : 1);
+              for (let i = 0; i < escortCnt; i++) {
                 enemies.push({ kind: pickEnemyKind(), x: validSlots[i].x, y: validSlots[i].y });
               }
             } else {
@@ -885,9 +886,9 @@ window.StageData = (() => {
       theme,
       bossName: `地下隠れ家 B${f}F 教団守護者`,
       bossTailName: '異端の双尾',
-      bossHp: Math.round(460 * (1 + (f - 1) * 0.32)),
-      bossAtk: Math.round(28 * (1 + (f - 1) * 0.18)),
-      bossSpd: Math.min(56, 38 + f * 2),
+      bossHp: Math.round(230 * (1 + (f - 1) * 0.24)),
+      bossAtk: Math.round(18 * (1 + (f - 1) * 0.14)),
+      bossSpd: Math.min(48, 32 + Math.floor(f * 1.5)),
       bossDrop: 120 + f * 40
     };
 
