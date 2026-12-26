@@ -87,6 +87,7 @@
   let particles = [];
   let dmgNums = [];
   let bossLocked = false;
+  let bossIntroWait = 0;
   let transition = null;
   let modalOpen = false;
   let titleOpen = true;
@@ -240,11 +241,13 @@
     const hasAliveBoss = activeEnemies.some(e => e.boss);
     if (fromBossLockCheck && room.isBossRoom && hasAliveBoss) {
       bossLocked = true;
+      bossIntroWait = 1.35;
       audio.bellToll();
       audio.setBgm('boss', curStageMeta.theme);
-      showBanner(curStageMeta.bossName, endless.active ? '深層守護者が道を塞ぐ — 逃げ場はない' : '至聖所の鉄扉が閉ざされた — 逃げ場はない', '#b82538', 2.4);
+      showBanner(curStageMeta.bossName, endless.active ? '深層守護者が道を塞ぐ — 逃げ場はない' : '至聖所の鉄扉が閉ざされた — 逃げ場はない', '#b82538', 1.25);
     } else {
       bossLocked = false;
+      bossIntroWait = 0;
       if (!titleOpen) audio.setBgm('explore');
     }
     renderMinimap();
@@ -1466,6 +1469,10 @@
   }
 
   function updateEnemies(dt) {
+    if (bossIntroWait > 0) {
+      bossIntroWait = Math.max(0, bossIntroWait - dt);
+      return;
+    }
     const room = rooms[player.roomKey];
     for (const en of activeEnemies) {
       if (en.hp <= 0) continue;
