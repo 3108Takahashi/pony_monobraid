@@ -68,7 +68,7 @@
     inv: 0, vx: 0, vy: 0, iceVx: 0, iceVy: 0, hitIds: new Set(),
     afterimages: [],
     moving: false, walkPhase: 0,
-    poisonTimer: 0, poisonTick: 0
+    poisonTimer: 0, poisonTick: 0, poisonLevel: 0
   };
 
   let ponyEvoStatus = null; // { found, level, stage, evolutionType, bonus }
@@ -116,7 +116,7 @@
       player.roomKey = startKey;
       player.x = 120; player.y = 215;
       player.hp = player.maxHp; player.st = player.maxSt;
-      player.poisonTimer = 0; player.poisonTick = 0; player.iceVx = 0; player.iceVy = 0;
+      player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0; player.iceVx = 0; player.iceVy = 0;
     } else {
       player.roomKey = sp.lastShrineRoom || startKey;
       player.x = sp.lastShrinePos?.x || 120;
@@ -543,7 +543,7 @@
       player.maxSt = 60; player.st = 60;
       player.atk = 20;
       player.shards = 0;
-      player.poisonTimer = 0;
+      player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0;
       player.state = 'idle';
     } else {
       endless.floor = floorNum;
@@ -972,7 +972,7 @@
   document.getElementById('m-rest').onclick = () => {
     if (endless.active) return;
     player.hp = player.maxHp; player.st = player.maxSt;
-    player.poisonTimer = 0; player.poisonTick = 0;
+    player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0;
     slainInRun = {};
     audio.shrineChime();
     document.getElementById('m-msg').textContent = '祠の前で休息し傷を癒やした。聖堂の異端者たちが蘇る…（未セーブ）';
@@ -984,7 +984,7 @@
     if (player.shards < sc) return;
     player.shards -= sc;
     player.hp = player.maxHp; player.st = player.maxSt;
-    player.poisonTimer = 0; player.poisonTick = 0;
+    player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0;
     audio.shrineChime();
     if (endless.active) {
       document.getElementById('m-msg').textContent = '髪束を捧げて傷と毒を癒やした（地下隠れ家ではセーブ不可）';
@@ -1269,7 +1269,7 @@
         const sp = stProg();
         slainInRun = {}; // Dying respawns all regular enemies (Dark Souls rule)
         player.hp = player.maxHp; player.st = player.maxSt;
-        player.poisonTimer = 0; player.iceVx = 0; player.iceVy = 0;
+        player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0; player.iceVx = 0; player.iceVy = 0;
         player.state = 'idle';
         player.x = sp.lastShrinePos.x;
         player.y = sp.lastShrinePos.y;
@@ -1278,29 +1278,31 @@
       return;
     }
 
-    // Poison DoT: 30s duration, 1% maxHp damage every 3 seconds
+    // Poison / Toxic DoT: 30s duration, 2% (poison) or 4% (toxic) maxHp damage every 3 seconds
     if (player.poisonTimer > 0 && player.state !== 'dead') {
+      const isToxic = player.poisonLevel >= 2;
       player.poisonTimer = Math.max(0, player.poisonTimer - dt);
       player.poisonTick += dt;
-      if (Math.random() < dt * 3.5) {
+      if (Math.random() < dt * (isToxic ? 6.0 : 3.5)) {
         particles.push({
           x: player.x + (Math.random() - 0.5) * 10, y: player.y - 6,
           vx: (Math.random() - 0.5) * 10, vy: -14 - Math.random() * 10,
-          life: 0.35, col: '#63a845'
+          life: 0.35, col: isToxic ? '#a855f7' : '#63a845'
         });
       }
       if (player.poisonTick >= 3.0) {
         player.poisonTick -= 3.0;
-        const pDmg = Math.max(2, Math.round(player.maxHp * 0.02));
+        const rate = isToxic ? 0.04 : 0.02;
+        const pDmg = Math.max(isToxic ? 4 : 2, Math.round(player.maxHp * rate));
         player.hp = Math.max(0, player.hp - pDmg);
-        dmgNums.push({ x: player.x, y: player.y - 16, vy: -20, text: `-${pDmg}`, life: 0.6, col: '#9ef078' });
+        dmgNums.push({ x: player.x, y: player.y - 16, vy: -20, text: `-${pDmg}`, life: 0.65, col: isToxic ? '#d98cff' : '#9ef078' });
         if (player.hp <= 0) {
-          player.poisonTimer = 0; player.poisonTick = 0;
+          player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0;
           damagePlayer(1); // triggers normal death flow
           return;
         }
       }
-      if (player.poisonTimer <= 0) player.poisonTick = 0;
+      if (player.poisonTimer <= 0) { player.poisonTick = 0; player.poisonLevel = 0; }
     }
 
     // Determine terrain under player's feet (water / sand / ice / sandTrap)
@@ -1733,16 +1735,25 @@
       }
     }
 
-    // 2. Lingering Poison Clouds
+    // 2. Lingering Poison Clouds (stacking a second cloud while poisoned escalates to 猛毒!)
     for (let i = poisonClouds.length - 1; i >= 0; i--) {
       const c = poisonClouds[i];
       c.life -= dt;
-      if (player.state !== 'dead' && Math.hypot(player.x - c.x, player.y - c.y) < c.r + player.r) {
-        if (player.poisonTimer <= 0) {
+      if (player.state !== 'dead' && !c.hitPlayer && Math.hypot(player.x - c.x, player.y - c.y) < c.r + player.r) {
+        c.hitPlayer = true;
+        if (player.poisonTimer <= 0 || player.poisonLevel === 0) {
+          player.poisonLevel = 1;
           player.poisonTick = 0;
-          showToast('毒に侵された！（30秒間・3秒ごとにHP減少）', 2.4);
+          player.poisonTimer = 30.0;
+          showToast('毒に侵された！（30秒間・3秒ごとに2%減少）', 2.4);
+        } else if (player.poisonLevel === 1) {
+          player.poisonLevel = 2;
+          player.poisonTimer = 30.0;
+          burst(player.x, player.y, '#a855f7', 12, 55);
+          showToast('猛毒に侵された！（30秒間・3秒ごとに4%減少）', 2.8);
+        } else {
+          player.poisonTimer = 30.0;
         }
-        player.poisonTimer = Math.max(player.poisonTimer, 30.0);
       }
       if (c.life <= 0) poisonClouds.splice(i, 1);
     }
@@ -1894,14 +1905,21 @@
 
   function updateHUD() {
     hpFill.style.width = `${(player.hp / player.maxHp) * 100}%`;
-    hpFill.classList.toggle('poisoned', player.poisonTimer > 0);
+    hpFill.classList.toggle('poisoned', player.poisonTimer > 0 && player.poisonLevel < 2);
+    hpFill.classList.toggle('toxic', player.poisonTimer > 0 && player.poisonLevel >= 2);
     stFill.style.width = `${(player.st / player.maxSt) * 100}%`;
     lvVal.textContent = player.level;
     shardsVal.textContent = player.shards;
 
     const sp = stProg();
     let kHtml = '';
-    if (player.poisonTimer > 0) kHtml += `<span class="key-badge" style="border-color:#63a845;color:#9ef078;">毒 ${Math.ceil(player.poisonTimer)}s</span>`;
+    if (player.poisonTimer > 0) {
+      if (player.poisonLevel >= 2) {
+        kHtml += `<span class="key-badge" style="border-color:#a855f7;color:#e9b8ff;">猛毒 ${Math.ceil(player.poisonTimer)}s</span>`;
+      } else {
+        kHtml += `<span class="key-badge" style="border-color:#63a845;color:#9ef078;">毒 ${Math.ceil(player.poisonTimer)}s</span>`;
+      }
+    }
     if (endless.active) {
       kHtml += `<span class="key-badge" style="border-color:#b82538;color:#f4c0c6;">B${endless.floor}F</span>`;
       kHtml += `<span class="key-badge" style="border-color:#dec285;color:#f2dfb0;">殲滅 ${endless.kills}</span>`;
