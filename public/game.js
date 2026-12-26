@@ -73,6 +73,7 @@
   let ponyEvoStatus = null; // { found, level, stage, evolutionType, bonus }
 
   let bloodstain = null; // { stage, roomKey, x, y, amount }
+  let slainInRun = {};   // Dark Souls-style: { [roomKey]: { [spawnIdx]: true } } — reset only on Shrine rest, death, or stage change
   let activeEnemies = [];
   let drops = [];
   let shockwaves = [];
@@ -98,6 +99,7 @@
 
   function switchStage(stageNum, resetToStart = false) {
     world.stage = Math.max(1, Math.min(4, stageNum));
+    slainInRun = {};
     if (!world.stages[world.stage]) world.stages[world.stage] = createEmptyStageProgress();
     curStageMeta = STAGE_META[world.stage];
     rooms = buildStageRooms(world.stage);
@@ -215,12 +217,15 @@
       ? `地下隠れ家 B${endless.floor}F｜${room.name}`
       : `Stage ${world.stage}｜${room.name}`;
 
-    // Spawn enemies (skip boss if already defeated in campaign, or skip cleared rooms in Endless Mode)
+    // Spawn enemies (skip boss if already defeated, skip cleared rooms in Endless, skip slain enemies in campaign until Shrine rest/death)
     const skipSpawn = endless.active && !!endless.clearedRooms[roomKey];
     if (!skipSpawn) {
       room.enemies.forEach((def, idx) => {
         if (!endless.active && def.kind === 'boss' && sp.bossDefeated) return;
-        activeEnemies.push(createEnemyInstance(def, idx + 1));
+        if (!endless.active && def.kind !== 'boss' && slainInRun[roomKey] && slainInRun[roomKey][idx]) return;
+        const inst = createEnemyInstance(def, idx + 1);
+        inst.spawnIdx = idx;
+        activeEnemies.push(inst);
       });
     }
 
@@ -969,6 +974,7 @@
     }
     const room = rooms[player.roomKey];
     const sp = stProg();
+    slainInRun = {}; // Resting at a Shrine respawns all regular enemies (Dark Souls bonfire rule)
     sp.lastShrineRoom = player.roomKey;
     sp.lastShrinePos = { x: room.shrine.x, y: room.shrine.y + 34 };
     saveGame();
@@ -1242,6 +1248,7 @@
       }
       if (player.t > 2.2) {
         const sp = stProg();
+        slainInRun = {}; // Dying respawns all regular enemies (Dark Souls rule)
         player.hp = player.maxHp; player.st = player.maxSt;
         player.poisonTimer = 0; player.iceVx = 0; player.iceVy = 0;
         player.state = 'idle';
@@ -1431,6 +1438,9 @@
       showBanner('双尾を断ち切った', `${curStageMeta.bossTailName}を拾い、南の祠へ捧げよ`, '#dec285', 3.4);
       saveGame();
       renderMinimap();
+    } else if (en.spawnIdx !== undefined) {
+      if (!slainInRun[player.roomKey]) slainInRun[player.roomKey] = {};
+      slainInRun[player.roomKey][en.spawnIdx] = true;
     }
   }
 
