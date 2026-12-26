@@ -1510,15 +1510,27 @@
     // Switch
     if (room.sw) drawSwitch(ctx, room.sw.x, room.sw.y, !!sp.switches[room.sw.id]);
 
-    // Lore Tablet
+    // Dropped Weathered Letter / Scribbled Note on the floor (1 per stage)
     if (room.lore) {
       const lx = Math.round(room.lore.x * S), ly = Math.round(room.lore.y * S);
-      px(ctx, lx - 10, ly - 16, 20, 24, PAL.ink);
-      px(ctx, lx - 8, ly - 14, 16, 20, PAL.stone3);
-      px(ctx, lx - 6, ly - 12, 12, 16, PAL.stone4);
-      px(ctx, lx - 4, ly - 8, 8, 2, PAL.gold2);
-      px(ctx, lx - 4, ly - 4, 6, 2, PAL.gold1);
-      px(ctx, lx - 4, ly, 8, 2, PAL.gold1);
+      // Faint candlelight glint
+      const glow = 0.16 + Math.sin(time * 3.5) * 0.08;
+      ctx.fillStyle = `rgba(222, 194, 133, ${glow})`;
+      ctx.beginPath(); ctx.arc(lx, ly, 16, 0, Math.PI * 2); ctx.fill();
+      // Slightly tilted yellowed parchment sheet with crimson wax smudge
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(-0.18);
+      px(ctx, -10, -7, 20, 14, PAL.ink);
+      px(ctx, -9, -6, 18, 12, PAL.bone2);
+      px(ctx, -8, -5, 16, 10, PAL.bone3);
+      // Scribbled ink lines
+      px(ctx, -6, -3, 11, 1, PAL.ink);
+      px(ctx, -6, 0, 9, 1, PAL.ink);
+      px(ctx, -6, 3, 7, 1, PAL.ink);
+      // Crimson wax seal / bloodstain corner
+      px(ctx, 4, 1, 3, 3, PAL.crimson3);
+      ctx.restore();
     }
 
     // Shrine
