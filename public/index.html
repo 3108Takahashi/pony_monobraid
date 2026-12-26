@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>単一の聖紐 — Stage 1 体験版：朽ちた鐘楼聖堂</title>
+<title>MONO BRAID — 単一の聖紐</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
   body {
@@ -234,12 +234,12 @@
   }
 
   /* Lore & Clear Modals */
-  #lore-modal, #clear-modal {
+  #lore-modal, #clear-modal, #ending-modal {
     position: absolute; inset: 0; background: rgba(6, 4, 8, 0.88);
     display: none; align-items: center; justify-content: center; z-index: 32;
     padding: 18px;
   }
-  #lore-modal.open, #clear-modal.open { display: flex; }
+  #lore-modal.open, #clear-modal.open, #ending-modal.open { display: flex; }
   .lore-text {
     font-size: 12px; color: #d8cfc4; line-height: 1.9; white-space: pre-line;
     margin: 12px 0 16px; text-align: left; letter-spacing: 0.06em;
@@ -343,7 +343,7 @@
       <div class="title-eyebrow">DARK GOTHIC ACTION RPG</div>
       <div class="title-main">MONO BRAID</div>
       <div class="title-jp">単一の聖紐</div>
-      <div class="title-sub">— Stage 1 体験版：朽ちた鐘楼聖堂 —</div>
+      <div class="title-sub">— 全4神殿・巡礼の章 —</div>
     </div>
     <div class="title-actions">
       <button class="title-btn" id="btn-start">巡礼を始める</button>
@@ -362,32 +362,50 @@
 
   <div id="clear-modal">
     <div class="m-card" style="border-color:#b89758;">
-      <div class="m-title" style="font-size:17px;">STAGE 1 CLEARED</div>
-      <div class="m-sub" style="color:#dec285;">第一の双尾を女神へ捧げた</div>
+      <div class="m-title" id="cl-title" style="font-size:17px;">STAGE 1 CLEARED</div>
+      <div class="m-sub" id="cl-sub" style="color:#dec285;">双尾を女神へ捧げた</div>
       <div class="clear-stats">
         <div class="c-stat"><small>到達レベル</small><b id="cl-lv">Lv.1</b></div>
         <div class="c-stat"><small>探索部屋数</small><b id="cl-rooms">0 / 20</b></div>
         <div class="c-stat"><small>死亡回数</small><b id="cl-deaths">0</b></div>
         <div class="c-stat"><small>女神の恩寵</small><b id="cl-grace">未使用</b></div>
       </div>
-      <div class="teaser-box">
-        女神像の瞳が冷たく光り、聖堂の地下より水音が響き始める――<br>
-        <b style="color:#e6d09c;">NEXT: Stage 2《水没せし洗礼神殿》（開発予定）</b>
+      <div class="teaser-box" id="cl-teaser"></div>
+      <button class="m-btn gold" id="clear-next" style="justify-content:center; margin-bottom:8px;">次の神殿へ進む</button>
+      <button class="m-close" id="clear-continue">この神殿を続けて探索する</button>
+    </div>
+  </div>
+
+  <div id="ending-modal">
+    <div class="m-card" style="border-color:#dec285; background:linear-gradient(180deg, #1f1218, #0c0910);">
+      <div class="m-title" style="font-size:18px; color:#f2dfb0;">ポニーテールの女神の天罰</div>
+      <div class="m-sub" style="color:#c7525e;">四つの双尾が揃い、審判は下された</div>
+      <div class="lore-text" style="font-size:11.5px; margin:10px 0 12px;">
+        四つの神殿より断ち切られた双尾が祭壇に捧げられた瞬間、灰色の空が裂け、冷徹なる黄金の雷火がツインテール教の痕跡をすべて焼き払った。
+
+        異端は滅びた。だが戻ったのは慈悲の光ではない。
+        万物をただ一本の紐へ縛り上げる、女神の静謐で絶対的な支配であった。
+        シスターはただ一人、灰の降る聖堂で次の祈りを捧げ続ける――。
       </div>
-      <button class="m-btn gold" id="clear-continue" style="justify-content:center;">体験版を続けて探索する</button>
+      <div class="clear-stats">
+        <div class="c-stat"><small>最終レベル</small><b id="end-lv">Lv.1</b></div>
+        <div class="c-stat"><small>総死亡回数</small><b id="end-deaths">0</b></div>
+      </div>
+      <button class="m-btn gold" id="end-close" style="justify-content:center;">灰の世界を歩き続ける</button>
     </div>
   </div>
 
   <div id="modal">
     <div class="m-card">
       <div class="m-title" id="m-title">単尾の女神の祠</div>
-      <div class="m-sub">所持髪束: <b id="m-shards">0</b> ｜ Lv.<b id="m-lv">1</b></div>
+      <div class="m-sub">所持髪束: <b id="m-shards">0</b> ｜ Lv.<b id="m-lv">1</b> ｜ 奉納 <b id="m-offered">0</b>/4</div>
       <button class="m-btn" id="m-save"><span>セーブ＆休息（HP全快・敵復活）</span><span id="c-save">髪束 10</span></button>
       <button class="m-btn" id="m-hp"><span>生命力を高める (HP+10)</span><span id="c-hp">髪束 20</span></button>
       <button class="m-btn" id="m-st"><span>持久力を高める (ST+6)</span><span id="c-st">髪束 20</span></button>
       <button class="m-btn" id="m-atk"><span>髪力を高める (ATK+3)</span><span id="c-atk">髪束 20</span></button>
       <button class="m-btn gold" id="m-grace" style="display:none;"><span id="lbl-grace">女神の恩寵を受け取る</span><span id="val-grace"></span></button>
-      <button class="m-btn gold" id="m-offer" style="display:none;"><span>鐘守の双尾を女神へ捧げる</span><span>奉納</span></button>
+      <button class="m-btn gold" id="m-offer" style="display:none;"><span id="lbl-offer">ボスの双尾を女神へ捧げる</span><span>奉納</span></button>
+      <button class="m-btn gold" id="m-next-stage" style="display:none;"><span id="lbl-next-stage">次の神殿へ旅立つ</span><span>進行</span></button>
       <div class="m-msg" id="m-msg">冷たい石像の女神が、ただ一本の束縛を強いている…</div>
       <button class="m-close" id="m-close">祠から離れる</button>
     </div>
@@ -398,7 +416,7 @@
 <script type="module" src="cloud-save.js"></script>
 <script src="audio.js"></script>
 <script src="sprites.js"></script>
-<script src="map.js"></script>
+<script src="stages.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

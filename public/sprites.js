@@ -87,83 +87,78 @@ window.Sprites = (() => {
     return ((n ^ (n >> 16)) >>> 0) / 4294967296;
   }
 
-  // ===== CACHED FINE-PIXEL ROOM FLOOR & WALLS =====
+  // ===== CACHED FINE-PIXEL ROOM FLOOR & WALLS (per-stage gothic palettes!) =====
   const roomBgCache = new Map();
+  const THEME_PALS = {
+    cathedral: { s0: '#131118', s1: '#1a1721', s2: '#231f2c', s3: '#2f2a3b', s4: '#3e384d', s5: '#524b64', c0: '#2e0b11', c1: '#4f141e', c2: '#781e2c' },
+    water:     { s0: '#0d151b', s1: '#131e26', s2: '#1a2933', s3: '#243745', s4: '#304859', s5: '#446378', c0: '#132833', c1: '#1d3c4a', c2: '#2c586b' },
+    desert:    { s0: '#1c1510', s1: '#261d16', s2: '#33261c', s3: '#453426', s4: '#594432', s5: '#735942', c0: '#3d1c12', c1: '#5e2b1b', c2: '#853f28' },
+    snow:      { s0: '#0f141f', s1: '#161e2e', s2: '#1f2b40', s3: '#2b3b57', s4: '#3b5073', s5: '#59749e', c0: '#1d243b', c1: '#2b3657', c2: '#425382' }
+  };
 
-  function getRoomBackground(room, RW, RH, WALL) {
-    if (roomBgCache.has(room.key)) return roomBgCache.get(room.key);
+  function getRoomBackground(room, RW, RH, WALL, theme = 'cathedral') {
+    const cacheKey = `${theme}:${room.key}`;
+    if (roomBgCache.has(cacheKey)) return roomBgCache.get(cacheKey);
+    const tp = THEME_PALS[theme] || THEME_PALS.cathedral;
     const cw = RW * S, ch = RH * S, ws = WALL * S;
     const off = document.createElement('canvas');
     off.width = cw; off.height = ch;
     const c = off.getContext('2d');
-    const seed = room.gx * 17 + room.gy * 53;
+    const seed = room.gx * 17 + room.gy * 53 + theme.charCodeAt(0);
 
     // 1. Base dark mortar
     px(c, 0, 0, cw, ch, PAL.ink);
 
-    // 2. Fine stone flagstones (24x24 fine px blocks with beveled edges, cracks, moss, speckle)
+    // 2. Fine stone flagstones
     const tile = 24;
     for (let y = ws; y < ch - ws; y += tile) {
       for (let x = ws; x < cw - ws; x += tile) {
         const h = hash(x, y, seed);
-        const base = h < 0.35 ? PAL.stone0 : h < 0.78 ? PAL.stone1 : PAL.stone2;
-        const hi = h < 0.35 ? PAL.stone1 : PAL.stone2;
-        // Stone body inside 1px mortar seam
+        const base = h < 0.35 ? tp.s0 : h < 0.78 ? tp.s1 : tp.s2;
+        const hi = h < 0.35 ? tp.s1 : tp.s2;
         px(c, x + 1, y + 1, tile - 2, tile - 2, base);
-        // Subtle top-left bevel
         px(c, x + 1, y + 1, tile - 3, 1, hi);
         px(c, x + 1, y + 1, 1, tile - 3, hi);
-        // Bottom-right shadow
         px(c, x + 2, y + tile - 2, tile - 3, 1, PAL.void);
-        // Fine pixel speckles / weathered grain
         for (let i = 0; i < 6; i++) {
           const sx = x + 2 + Math.floor(hash(x + i, y, seed + 1) * (tile - 4));
           const sy = y + 2 + Math.floor(hash(x, y + i, seed + 2) * (tile - 4));
-          px(c, sx, sy, 1, 1, hash(sx, sy, seed) > 0.5 ? PAL.stone3 : PAL.void);
+          px(c, sx, sy, 1, 1, hash(sx, sy, seed) > 0.5 ? tp.s3 : PAL.void);
         }
-        // Hairline fractures on some tiles
         if (h > 0.84) {
           const cx = x + 5 + Math.floor(hash(x, y, 9) * 10);
           const cy = y + 4 + Math.floor(hash(x, y, 10) * 10);
           px(c, cx, cy, 4, 1, PAL.void);
           px(c, cx + 3, cy + 1, 3, 1, PAL.void);
           px(c, cx + 5, cy + 2, 1, 3, PAL.void);
-          px(c, cx + 1, cy - 1, 3, 1, PAL.stone3);
+          px(c, cx + 1, cy - 1, 3, 1, tp.s3);
         }
-        // Damp moss near edges
         if ((x < ws + 36 || x > cw - ws - 60 || y < ws + 36) && h < 0.22) {
-          px(c, x + 2, y + 2, 4, 2, PAL.moss0);
-          px(c, x + 3, y + 3, 3, 2, PAL.moss1);
+          px(c, x + 2, y + 2, 4, 2, theme === 'snow' ? '#7b99bd' : PAL.moss0);
+          px(c, x + 3, y + 3, 3, 2, theme === 'snow' ? '#a6c4e3' : PAL.moss1);
         }
-        // Subtle dried bloodstain in combat rooms
         if (!room.shrine && h > 0.94) {
           px(c, x + 8, y + 9, 6, 4, PAL.crimson0);
           px(c, x + 10, y + 10, 3, 2, PAL.crimson1);
-          px(c, x + 15, y + 13, 2, 1, PAL.crimson0);
         }
       }
     }
 
-    // 3. Ornate Decayed Crimson Cathedral Carpet with Gold Filigree & Frayed Edges
+    // 3. Ornate Decayed Temple Carpet
     const drawCarpetStrip = (x0, y0, w, h, vertical) => {
-      px(c, x0, y0, w, h, PAL.crimson0);
-      px(c, x0 + 3, y0 + (vertical ? 0 : 3), w - 6, h - (vertical ? 0 : 6), PAL.crimson1);
-      // Gold embroidered trim lines
+      px(c, x0, y0, w, h, tp.c0);
+      px(c, x0 + 3, y0 + (vertical ? 0 : 3), w - 6, h - (vertical ? 0 : 6), tp.c1);
       if (vertical) {
         px(c, x0 + 5, y0, 2, h, PAL.gold0);
         px(c, x0 + w - 7, y0, 2, h, PAL.gold0);
         for (let yy = y0 + 6; yy < y0 + h - 6; yy += 12) {
           px(c, x0 + 5, yy, 2, 4, PAL.gold2);
           px(c, x0 + w - 7, yy, 2, 4, PAL.gold2);
-          // Center woven gothic diamond motif
           const mx = x0 + (w >> 1);
-          px(c, mx - 1, yy, 2, 2, PAL.crimson2);
-          px(c, mx - 3, yy + 2, 6, 1, PAL.crimson2);
-          px(c, mx - 1, yy + 3, 2, 2, PAL.crimson2);
-          // Worn tears
-          if (hash(mx, yy, seed) > 0.86) {
-            px(c, x0 + 10, yy, 12, 3, PAL.stone0);
-          }
+          px(c, mx - 1, yy, 2, 2, tp.c2);
+          px(c, mx - 3, yy + 2, 6, 1, tp.c2);
+          px(c, mx - 1, yy + 3, 2, 2, tp.c2);
+          if (hash(mx, yy, seed) > 0.86) px(c, x0 + 10, yy, 12, 3, tp.s0);
         }
       } else {
         px(c, x0, y0 + 5, w, 2, PAL.gold0);
@@ -182,7 +177,6 @@ window.Sprites = (() => {
       drawCarpetStrip(ws, ch / 2 - 36, cw - ws * 2, 72, false);
     }
     if (room.carpet === 'boss') {
-      // Intricate Gothic Cathedral Rose / Twin-Tail Heresy Floor Sigil
       c.save();
       c.translate(cw / 2, ch / 2);
       c.strokeStyle = 'rgba(161, 47, 63, 0.38)';
@@ -201,9 +195,9 @@ window.Sprites = (() => {
       c.restore();
     }
 
-    // 4. High-Detail Stone Brick Walls (beveled masonry courses)
+    // 4. High-Detail Stone Brick Walls
     const drawBrickWall = (x0, y0, w, h) => {
-      px(c, x0, y0, w, h, PAL.stone1);
+      px(c, x0, y0, w, h, tp.s1);
       const bh = 12, bw = 20;
       for (let by = y0; by < y0 + h; by += bh) {
         const offX = ((Math.floor(by / bh) % 2) * (bw / 2));
@@ -213,9 +207,9 @@ window.Sprites = (() => {
           if (rw <= 1) continue;
           const rh = Math.min(y0 + h, by + bh - 1) - (by + 1);
           if (rh <= 1) continue;
-          const shade = hash(bx, by, seed) > 0.5 ? PAL.stone3 : PAL.stone2;
+          const shade = hash(bx, by, seed) > 0.5 ? tp.s3 : tp.s2;
           px(c, rx, by + 1, rw, rh, shade);
-          px(c, rx, by + 1, rw, 1, PAL.stone4);
+          px(c, rx, by + 1, rw, 1, tp.s4);
           px(c, rx, by + rh, rw, 1, PAL.ink);
         }
       }
@@ -225,14 +219,63 @@ window.Sprites = (() => {
     drawBrickWall(0, ws, ws, ch - ws * 2);
     drawBrickWall(cw - ws, ws, ws, ch - ws * 2);
 
-    // Crisp gothic cornice trim along inner wall edge
-    px(c, ws, ws - 4, cw - ws * 2, 4, PAL.stone4);
-    px(c, ws, ws - 1, cw - ws * 2, 1, PAL.stone5);
-    px(c, ws, ws, cw - ws * 2, 4, 'rgba(0,0,0,0.45)'); // wall cast shadow on floor
-    px(c, ws, ch - ws, cw - ws * 2, 3, PAL.stone1);
+    px(c, ws, ws - 4, cw - ws * 2, 4, tp.s4);
+    px(c, ws, ws - 1, cw - ws * 2, 1, tp.s5);
+    px(c, ws, ws, cw - ws * 2, 4, 'rgba(0,0,0,0.45)');
+    px(c, ws, ch - ws, cw - ws * 2, 3, tp.s1);
 
-    roomBgCache.set(room.key, off);
+    roomBgCache.set(cacheKey, off);
     return off;
+  }
+
+  // ===== TERRAIN ZONES: Water (Stage 2), Deep Sand (Stage 3), Ice Floor (Stage 4) =====
+  function drawZones(ctx, zones, time) {
+    if (!zones || !zones.length) return;
+    for (const z of zones) {
+      const x = Math.round(z.x * S), y = Math.round(z.y * S);
+      const w = Math.round(z.w * S), h = Math.round(z.h * S);
+      if (z.type === 'water') {
+        // Flooded dark baptismal water pool with animated ripples
+        px(ctx, x, y, w, h, 'rgba(18, 56, 72, 0.62)');
+        ctx.strokeStyle = 'rgba(110, 178, 200, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+        // Animated caustic shimmer streaks
+        ctx.fillStyle = 'rgba(135, 205, 224, 0.24)';
+        for (let i = 0; i < 6; i++) {
+          const rx = x + 12 + ((i * 53 + Math.floor(time * 14)) % Math.max(20, w - 36));
+          const ry = y + 10 + ((i * 37) % Math.max(16, h - 20));
+          ctx.fillRect(rx, ry, 18, 2);
+        }
+      } else if (z.type === 'sand') {
+        // Deep weathered desert sandbank
+        px(ctx, x, y, w, h, 'rgba(138, 102, 58, 0.56)');
+        ctx.strokeStyle = 'rgba(186, 146, 88, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+        // Wind-blown sand wave ridges
+        ctx.fillStyle = 'rgba(218, 182, 120, 0.22)';
+        for (let sy = y + 12; sy < y + h - 8; sy += 18) {
+          const shift = Math.round(Math.sin(time * 1.4 + sy * 0.05) * 6);
+          ctx.fillRect(x + 10 + shift, sy, w - 24, 2);
+        }
+      } else if (z.type === 'ice') {
+        // Shimmering glacial ice floor (slippery!)
+        px(ctx, x, y, w, h, 'rgba(110, 165, 215, 0.34)');
+        ctx.strokeStyle = 'rgba(195, 232, 255, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+        // Diagonal ice sheen reflections
+        ctx.strokeStyle = 'rgba(235, 248, 255, 0.26)';
+        ctx.lineWidth = 3;
+        for (let sx = x + 18; sx < x + w - 18; sx += 44) {
+          ctx.beginPath();
+          ctx.moveTo(sx, y + 8);
+          ctx.lineTo(sx - 14, Math.min(y + h - 8, y + 34));
+          ctx.stroke();
+        }
+      }
+    }
   }
 
   // ===== HAND-PAINTED OPTION 2 SISTER PROTAGONIST (4-way + real walk + idle ponytail sway) =====
@@ -419,6 +462,18 @@ window.Sprites = (() => {
       ctx.beginPath(); ctx.arc(cx, cy - 18, 48, 0, Math.PI * 2); ctx.stroke();
     }
 
+    // Submerged Boss (Stage 2 Drowned Mother) renders as eerie rippling water silhouette!
+    if (en.submerged) {
+      const rr = 22 + Math.sin(time * 12) * 5;
+      ctx.strokeStyle = 'rgba(120, 210, 235, 0.78)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(161, 47, 63, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, rr * 0.55, 0, Math.PI * 2); ctx.stroke();
+      return;
+    }
+
     if (isReady(spriteKey)) {
       const im = IMG[spriteKey];
       const w = (im.naturalWidth / im.naturalHeight) * targetH;
@@ -429,6 +484,9 @@ window.Sprites = (() => {
       ctx.scale(flipX * attackScale, attackScale);
       if (flash) ctx.filter = 'brightness(2.8) saturate(0.2)';
       else if (en.kind === 'poisoner') ctx.filter = 'hue-rotate(92deg) saturate(1.35) brightness(0.95)';
+      else if (en.boss && en.stageTheme === 'water') ctx.filter = 'hue-rotate(175deg) saturate(1.15) brightness(0.92)';
+      else if (en.boss && en.stageTheme === 'desert') ctx.filter = 'hue-rotate(32deg) sepia(0.35) saturate(1.2)';
+      else if (en.boss && en.stageTheme === 'snow') ctx.filter = 'hue-rotate(195deg) saturate(0.45) brightness(1.22)';
       ctx.drawImage(im, -w / 2, -targetH, w, targetH);
       ctx.restore();
     } else {
@@ -573,7 +631,7 @@ window.Sprites = (() => {
   }
 
   return {
-    S, PAL, px, getRoomBackground, drawSister, drawEnemy, drawShrine,
+    S, PAL, px, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine,
     drawPillar, drawPew, drawSwitch, drawKey
   };
 })();

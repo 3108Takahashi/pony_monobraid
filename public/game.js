@@ -5,28 +5,42 @@
   const mmCtx = mmCanvas.getContext('2d');
   const audio = new DarkAudio();
 
-  const { RW, RH, WALL, DOOR_W, DOOR_H, createRooms } = window.Stage1Map;
-  const { S, PAL, px, getRoomBackground, drawSister, drawEnemy, drawShrine, drawPillar, drawPew, drawSwitch, drawKey } = window.Sprites;
+  const { RW, RH, WALL, DOOR_W, DOOR_H, STAGE_META, buildStageRooms } = window.StageData;
+  const { S, PAL, px, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine, drawPillar, drawPew, drawSwitch, drawKey } = window.Sprites;
 
   const SAVE_KEY = 'monobraid_stage1_v1';
-  const rooms = createRooms();
 
-  // Persistent world progress
+  function createEmptyStageProgress() {
+    return {
+      visited: { '2,3': true },
+      collected: {},
+      switches: {},
+      unlockedDoors: {},
+      bossDefeated: false,
+      bossTailOffered: false,
+      heldBossTail: false,
+      lastShrineRoom: '2,3',
+      lastShrinePos: { x: 120, y: 215 }
+    };
+  }
+
+  // Persistent multi-stage world progress (backward compatible with Stage 1 saves!)
   let world = {
-    visited: { '2,3': true },
-    collected: {},       // item ids
-    switches: {},        // sw1, sw2, shortcut
-    unlockedDoors: {},   // 'iron', 'silver'
-    bossDefeated: false,
-    bossTailOffered: false,
-    heldBossTail: false,
+    stage: 1,
+    offeredCount: 0,
     deaths: 0,
-    graceClaimedStages: {}, // e.g. { stage1: true } — once per stage!
-    lastShrineRoom: '2,3',
-    lastShrinePos: { x: 120, y: 215 }
+    graceClaimedStages: {}, // { stage1: true, stage2: true, ... }
+    stages: {
+      1: createEmptyStageProgress(),
+      2: createEmptyStageProgress(),
+      3: createEmptyStageProgress(),
+      4: createEmptyStageProgress()
+    }
   };
 
-  let ponyEvoStatus = null; // { found, level, stage, evolutionType, bonus }
+  let curStageMeta = STAGE_META[1];
+  let rooms = buildStageRooms(1);
+  function stProg() { return world.stages[world.stage]; }
 
   let player = {
     roomKey: '2,3',
@@ -34,45 +48,93 @@
     hp: 85, maxHp: 85, st: 60, maxSt: 60,
     atk: 20, level: 1, shards: 15,
     state: 'idle', t: 0, dur: 0, charge: 0,
-    inv: 0, vx: 0, vy: 0, hitIds: new Set(),
+    inv: 0, vx: 0, vy: 0, iceVx: 0, iceVy: 0, hitIds: new Set(),
     afterimages: [],
     moving: false, walkPhase: 0,
     poisonTimer: 0
   };
 
-  let bloodstain = null; // { roomKey, x, y, amount }
+  let ponyEvoStatus = null; // { found, level, stage, evolutionType, bonus }
+
+  let bloodstain = null; // { stage, roomKey, x, y, amount }
   let activeEnemies = [];
-  let drops = [];        // current room drops
-  let shockwaves = [];   // expanding bell shockwave rings
-  let arrows = [];       // wall arrow trap projectiles
-  let poisonClouds = []; // lingering toxic clouds from poisoner enemies
-  let trapTimers = [];   // per-room trap cooldown states
+  let drops = [];
+  let shockwaves = [];
+  let arrows = [];
+  let poisonClouds = [];
+  let sandTraps = [];    // Stage 3 Boss sand-thread binding snares
+  let trapTimers = [];
   let particles = [];
-  let dmgNums = [];      // floating damage numbers
+  let dmgNums = [];
   let bossLocked = false;
-  let transition = null; // { fromKey, toKey, dir, t, dur }
+  let transition = null;
   let modalOpen = false;
   let titleOpen = true;
   let time = 0, shake = 0, hitstop = 0, bannerT = 0, toastT = 0;
 
-  // Ash motes
-  const ash = Array.from({ length: 24 }, () => ({
+  // Ash / snow / sand motes
+  const ash = Array.from({ length: 28 }, () => ({
     x: Math.random() * RW, y: Math.random() * RH,
     vx: -4 - Math.random() * 6, vy: 4 + Math.random() * 8
   }));
 
+  function switchStage(stageNum, resetToStart = false) {
+    world.stage = Math.max(1, Math.min(4, stageNum));
+    if (!world.stages[world.stage]) world.stages[world.stage] = createEmptyStageProgress();
+    curStageMeta = STAGE_META[world.stage];
+    rooms = buildStageRooms(world.stage);
+    document.getElementById('boss-name').textContent = curStageMeta.bossName;
+    const sp = stProg();
+    if (resetToStart) {
+      player.roomKey = '2,3';
+      player.x = 120; player.y = 215;
+      player.hp = player.maxHp; player.st = player.maxSt;
+      player.poisonTimer = 0; player.iceVx = 0; player.iceVy = 0;
+    } else {
+      player.roomKey = sp.lastShrineRoom || '2,3';
+      player.x = sp.lastShrinePos?.x || 120;
+      player.y = sp.lastShrinePos?.y || 215;
+    }
+    enterRoom(player.roomKey, false);
+  }
+
   function applySaveData(s) {
     if (!s) return;
-    if (s.world) Object.assign(world, s.world);
+    if (s.world) {
+      // Backward compatibility: migrate legacy flat Stage 1 save into world.stages[1]
+      if (!s.world.stages && s.world.visited) {
+        world.stage = 1;
+        world.deaths = s.world.deaths || 0;
+        world.graceClaimedStages = s.world.graceClaimedStages || {};
+        world.offeredCount = s.world.bossTailOffered ? 1 : 0;
+        world.stages[1] = {
+          visited: s.world.visited || { '2,3': true },
+          collected: s.world.collected || {},
+          switches: s.world.switches || {},
+          unlockedDoors: s.world.unlockedDoors || {},
+          bossDefeated: !!s.world.bossDefeated,
+          bossTailOffered: !!s.world.bossTailOffered,
+          heldBossTail: !!s.world.heldBossTail,
+          lastShrineRoom: s.world.lastShrineRoom || '2,3',
+          lastShrinePos: s.world.lastShrinePos || { x: 120, y: 215 }
+        };
+      } else {
+        world.stage = s.world.stage || 1;
+        world.offeredCount = s.world.offeredCount || 0;
+        world.deaths = s.world.deaths || 0;
+        world.graceClaimedStages = s.world.graceClaimedStages || {};
+        for (let i = 1; i <= 4; i++) {
+          world.stages[i] = Object.assign(createEmptyStageProgress(), s.world.stages?.[i] || {});
+        }
+      }
+    }
     if (s.player) {
       player.maxHp = s.player.maxHp || 85; player.hp = player.maxHp;
       player.maxSt = s.player.maxSt || 60; player.st = player.maxSt;
       player.atk = s.player.atk || 20; player.level = s.player.level || 1;
       player.shards = s.player.shards ?? 15;
     }
-    player.roomKey = world.lastShrineRoom || '2,3';
-    player.x = world.lastShrinePos?.x || 120;
-    player.y = world.lastShrinePos?.y || 215;
+    switchStage(world.stage, false);
   }
 
   function loadSave() {
@@ -107,31 +169,33 @@
 
   // Spawn enemies for a room
   function enterRoom(roomKey, fromBossLockCheck = true) {
+    const sp = stProg();
     player.roomKey = roomKey;
-    world.visited[roomKey] = true;
+    sp.visited[roomKey] = true;
     const room = rooms[roomKey];
     drops = [];
     shockwaves = [];
     arrows = [];
     poisonClouds = [];
+    sandTraps = [];
     particles = [];
     activeEnemies = [];
     trapTimers = (room.traps || []).map(tr => ({ ...tr, timer: tr.offset || 0 }));
 
-    document.getElementById('room-toast').textContent = room.name;
+    document.getElementById('room-toast').textContent = `Stage ${world.stage}｜${room.name}`;
 
-    // Spawn enemies (skip boss if already defeated)
+    // Spawn enemies (skip boss if already defeated in this stage)
     room.enemies.forEach((def, idx) => {
-      if (def.kind === 'boss' && world.bossDefeated) return;
+      if (def.kind === 'boss' && sp.bossDefeated) return;
       activeEnemies.push(createEnemyInstance(def, idx + 1));
     });
 
     // Lock doors in Boss Room if Boss is alive!
-    if (fromBossLockCheck && room.isBossRoom && !world.bossDefeated) {
+    if (fromBossLockCheck && room.isBossRoom && !sp.bossDefeated) {
       bossLocked = true;
       audio.bellToll();
       audio.setBgm('boss');
-      showBanner('鐘守の双尾司祭', '至聖所の鉄扉が閉ざされた — 逃げ場はない', '#b82538', 2.4);
+      showBanner(curStageMeta.bossName, '至聖所の鉄扉が閉ざされた — 逃げ場はない', '#b82538', 2.4);
     } else {
       bossLocked = false;
       if (!titleOpen) audio.setBgm('explore');
@@ -140,35 +204,41 @@
   }
 
   function createEnemyInstance(def, id) {
+    const stMult = 1 + (world.stage - 1) * 0.28;
+    const atkMult = 1 + (world.stage - 1) * 0.16;
+    const dropMult = 1 + (world.stage - 1) * 0.45;
     if (def.kind === 'boss') {
       return {
-        id, boss: true, kind: 'boss',
+        id, boss: true, kind: 'boss', stageTheme: curStageMeta.theme,
         x: def.x, y: def.y, r: 12,
-        hp: 340, maxHp: 340, atk: 26, spd: 34,
-        ang: Math.PI / 2, st: 'idle', t: 0, cd: 1.1,
-        pat: 'whip', windupDur: 0.62, flash: 0, kx: 0, ky: 0,
-        drop: 120, ph: 0, dashVx: 0, dashVy: 0
+        hp: curStageMeta.bossHp, maxHp: curStageMeta.bossHp,
+        atk: curStageMeta.bossAtk, spd: curStageMeta.bossSpd,
+        ang: Math.PI / 2, st: 'idle', t: 0, cd: 1.05,
+        pat: 'whip', windupDur: 0.60, flash: 0, kx: 0, ky: 0,
+        drop: curStageMeta.bossDrop, ph: 0, dashVx: 0, dashVy: 0,
+        submerged: false
       };
     }
-    const stats = {
+    const base = {
       cultist: { r: 7, hp: 62, atk: 16, spd: 32, drop: 18 },
       crawler: { r: 6, hp: 44, atk: 13, spd: 48, drop: 14 },
       acolyte: { r: 7, hp: 56, atk: 18, spd: 24, drop: 24 },
       poisoner: { r: 7, hp: 54, atk: 12, spd: 28, drop: 22 }
     }[def.kind] || { r: 7, hp: 60, atk: 16, spd: 30, drop: 16 };
+    const hp = Math.round(base.hp * stMult);
     return {
       id, boss: false, kind: def.kind,
-      x: def.x, y: def.y, r: stats.r,
-      hp: stats.hp, maxHp: stats.hp, atk: stats.atk, spd: stats.spd,
+      x: def.x, y: def.y, r: base.r,
+      hp, maxHp: hp, atk: Math.round(base.atk * atkMult), spd: base.spd,
       ang: Math.PI / 2, st: 'idle', t: 0, cd: 0.7 + Math.random() * 0.6,
       pat: def.kind === 'acolyte' ? 'bell' : (def.kind === 'poisoner' ? 'poison' : 'whip'),
       windupDur: def.kind === 'acolyte' ? 0.72 : (def.kind === 'poisoner' ? 0.62 : 0.48),
-      flash: 0, kx: 0, ky: 0, drop: stats.drop, ph: Math.random() * 6
+      flash: 0, kx: 0, ky: 0, drop: Math.round(base.drop * dropMult), ph: Math.random() * 6
     };
   }
 
   loadSave();
-  enterRoom(player.roomKey, false);
+  switchStage(world.stage, false);
 
   // ===== ONE-HAND GESTURE CONTROLS (Prototype B) + Keyboard =====
   let touch = null;
@@ -309,7 +379,8 @@
   function claimStageGrace() {
     if (!ponyEvoStatus || !ponyEvoStatus.found || !ponyEvoStatus.bonus) return;
     if (!world.graceClaimedStages) world.graceClaimedStages = {};
-    if (world.graceClaimedStages.stage1) return;
+    const stKey = `stage${world.stage}`;
+    if (world.graceClaimedStages[stKey]) return;
 
     const b = ponyEvoStatus.bonus;
     player.shards += (b.shards || 0);
@@ -317,7 +388,7 @@
     player.maxSt += (b.maxSt || 0); player.st = Math.min(player.maxSt, player.st + (b.maxSt || 0));
     player.atk += (b.atk || 0);
 
-    world.graceClaimedStages.stage1 = true;
+    world.graceClaimedStages[stKey] = true;
     saveGame();
     audio.shrineChime();
     const sh = rooms[player.roomKey].shrine;
@@ -429,24 +500,53 @@
 
   const loreModal = document.getElementById('lore-modal');
   const clearModal = document.getElementById('clear-modal');
+  const endingModal = document.getElementById('ending-modal');
   document.getElementById('lore-close').onclick = () => { modalOpen = false; loreModal.classList.remove('open'); };
   document.getElementById('clear-continue').onclick = () => { modalOpen = false; clearModal.classList.remove('open'); };
+  document.getElementById('clear-next').onclick = () => {
+    modalOpen = false;
+    clearModal.classList.remove('open');
+    advanceToStage(world.stage + 1);
+  };
+  document.getElementById('end-close').onclick = () => { modalOpen = false; endingModal.classList.remove('open'); };
+
+  function advanceToStage(nextStage) {
+    if (nextStage > 4) return;
+    switchStage(nextStage, true);
+    saveGame();
+    audio.bellToll();
+    showBanner(`Stage ${world.stage}`, curStageMeta.name, '#dec285', 2.8);
+  }
 
   function openClearModal() {
     modalOpen = true;
+    const sp = stProg();
+    document.getElementById('cl-title').textContent = `STAGE ${world.stage} CLEARED`;
+    document.getElementById('cl-sub').textContent = `${curStageMeta.bossTailName}を女神へ捧げた`;
     document.getElementById('cl-lv').textContent = `Lv.${player.level}`;
-    document.getElementById('cl-rooms').textContent = `${Object.keys(world.visited).length} / 20`;
+    document.getElementById('cl-rooms').textContent = `${Object.keys(sp.visited).length} / 20`;
     document.getElementById('cl-deaths').textContent = `${world.deaths || 0}`;
-    document.getElementById('cl-grace').textContent = (world.graceClaimedStages && world.graceClaimedStages.stage1) ? '使用済' : '未使用';
+    document.getElementById('cl-grace').textContent = (world.graceClaimedStages && world.graceClaimedStages[`stage${world.stage}`]) ? '使用済' : '未使用';
+    document.getElementById('cl-teaser').innerHTML = `女神像の瞳が冷たく光り、次の神殿への封印が解かれた――<br><b style="color:#e6d09c;">NEXT: ${curStageMeta.nextTeaser}</b>`;
+    document.getElementById('clear-next').textContent = `Stage ${world.stage + 1} へ進む`;
     clearModal.classList.add('open');
+  }
+
+  function openEndingModal() {
+    modalOpen = true;
+    audio.bellToll();
+    document.getElementById('end-lv').textContent = `Lv.${player.level}`;
+    document.getElementById('end-deaths').textContent = `${world.deaths || 0}`;
+    endingModal.classList.add('open');
   }
 
   function getContextAction() {
     const room = rooms[player.roomKey];
+    const sp = stProg();
     if (room.shrine && Math.hypot(player.x - room.shrine.x, player.y - room.shrine.y) < 34) {
       return { type: 'shrine', shrine: room.shrine };
     }
-    if (room.sw && !world.switches[room.sw.id] && Math.hypot(player.x - room.sw.x, player.y - room.sw.y) < 26) {
+    if (room.sw && !sp.switches[room.sw.id] && Math.hypot(player.x - room.sw.x, player.y - room.sw.y) < 26) {
       return { type: 'switch', sw: room.sw };
     }
     if (room.lore && Math.hypot(player.x - room.lore.x, player.y - room.lore.y) < 24) {
@@ -467,14 +567,15 @@
       document.getElementById('lore-body').textContent = act.lore.text;
       loreModal.classList.add('open');
     } else if (act.type === 'switch') {
-      world.switches[act.sw.id] = true;
+      const sp = stProg();
+      sp.switches[act.sw.id] = true;
       audio.shrineChime();
       burst(act.sw.x, act.sw.y, PAL.gold2, 16, 65);
       if (act.sw.id === 'shortcut') {
         showToast('中央身廊へのショートカット鉄格子が開いた！', 2.6);
       } else {
-        const both = world.switches.sw1 && world.switches.sw2;
-        showToast(both ? '遠くで銀の宝室の封印が解ける音が響いた！' : `${act.sw.label}を起動した（残り1つ）`, 2.8);
+        const both = sp.switches.sw1 && sp.switches.sw2;
+        showToast(both ? `遠くで${curStageMeta.silverKeyName}の宝室の封印が解ける音が響いた！` : `${act.sw.label}を起動した（残り1つ）`, 2.8);
       }
       saveGame();
       renderMinimap();
@@ -484,8 +585,10 @@
   function lvCost() { return 20 + (player.level - 1) * 18; }
   function saveCost() { return 10 + (player.level - 1) * 9; }
   function refreshModal() {
+    const sp = stProg();
     document.getElementById('m-shards').textContent = player.shards;
     document.getElementById('m-lv').textContent = player.level;
+    document.getElementById('m-offered').textContent = world.offeredCount || 0;
     const c = lvCost();
     const sc = saveCost();
     document.getElementById('c-save').textContent = `髪束 ${sc}`;
@@ -496,7 +599,7 @@
     }
     const graceBtn = document.getElementById('m-grace');
     if (ponyEvoStatus && ponyEvoStatus.found && ponyEvoStatus.bonus) {
-      const claimed = !!(world.graceClaimedStages && world.graceClaimedStages.stage1);
+      const claimed = !!(world.graceClaimedStages && world.graceClaimedStages[`stage${world.stage}`]);
       graceBtn.style.display = 'flex';
       graceBtn.disabled = claimed;
       document.getElementById('lbl-grace').textContent = claimed
@@ -506,7 +609,17 @@
     } else {
       graceBtn.style.display = 'none';
     }
-    document.getElementById('m-offer').style.display = world.heldBossTail ? 'flex' : 'none';
+    const offerBtn = document.getElementById('m-offer');
+    offerBtn.style.display = sp.heldBossTail ? 'flex' : 'none';
+    document.getElementById('lbl-offer').textContent = `${curStageMeta.bossTailName}を女神へ捧げる`;
+
+    const nextBtn = document.getElementById('m-next-stage');
+    if (sp.bossTailOffered && world.stage < 4) {
+      nextBtn.style.display = 'flex';
+      document.getElementById('lbl-next-stage').textContent = `Stage ${world.stage + 1}《${STAGE_META[world.stage + 1].name}》へ旅立つ`;
+    } else {
+      nextBtn.style.display = 'none';
+    }
   }
 
   function openShrineModal(shrine) {
@@ -528,8 +641,9 @@
     player.hp = player.maxHp; player.st = player.maxSt;
     player.poisonTimer = 0;
     const room = rooms[player.roomKey];
-    world.lastShrineRoom = player.roomKey;
-    world.lastShrinePos = { x: room.shrine.x, y: room.shrine.y + 34 };
+    const sp = stProg();
+    sp.lastShrineRoom = player.roomKey;
+    sp.lastShrinePos = { x: room.shrine.x, y: room.shrine.y + 34 };
     saveGame();
     audio.shrineChime();
     document.getElementById('m-msg').textContent = '髪束を捧げ記録を刻んだ。聖堂の異端者たちが蘇る…';
@@ -553,15 +667,22 @@
   document.getElementById('m-grace').onclick = () => claimStageGrace();
 
   document.getElementById('m-offer').onclick = () => {
-    if (!world.heldBossTail) return;
-    world.heldBossTail = false;
-    world.bossTailOffered = true;
+    const sp = stProg();
+    if (!sp.heldBossTail) return;
+    sp.heldBossTail = false;
+    sp.bossTailOffered = true;
+    world.offeredCount = [1, 2, 3, 4].filter(i => world.stages[i]?.bossTailOffered).length;
     saveGame();
     modalOpen = false; modal.classList.remove('open');
     audio.severTail();
     const sh = rooms[player.roomKey].shrine;
     if (sh) burst(sh.x, sh.y, PAL.gold2, 32, 95);
-    openClearModal();
+    if (world.stage >= 4) openEndingModal();
+    else openClearModal();
+  };
+  document.getElementById('m-next-stage').onclick = () => {
+    modalOpen = false; modal.classList.remove('open');
+    advanceToStage(world.stage + 1);
   };
 
   function burst(x, y, col, n, spd) {
@@ -576,44 +697,46 @@
   function isDoorPassable(doorType) {
     if (!doorType) return false;
     if (bossLocked) return false;
+    const sp = stProg();
     if (doorType === 'open') return true;
-    if (doorType === 'iron') return !!world.unlockedDoors.iron;
-    if (doorType === 'silver') return !!world.unlockedDoors.silver;
-    if (doorType === 'switch') return !!(world.switches.sw1 && world.switches.sw2);
-    if (doorType === 'short') return !!world.switches.shortcut;
+    if (doorType === 'iron') return !!sp.unlockedDoors.iron;
+    if (doorType === 'silver') return !!sp.unlockedDoors.silver;
+    if (doorType === 'switch') return !!(sp.switches.sw1 && sp.switches.sw2);
+    if (doorType === 'short') return !!sp.switches.shortcut;
     return false;
   }
 
   function tryUnlockOrNotify(doorType) {
     if (bossLocked) { showToast('ボス戦中は扉が閉ざされている！', 1.5); return false; }
+    const sp = stProg();
     if (doorType === 'iron') {
-      if (world.collected.ironKey) {
-        world.unlockedDoors.iron = true;
+      if (sp.collected.ironKey) {
+        sp.unlockedDoors.iron = true;
         audio.shrineChime();
-        showToast('錆びた鉄鍵で東翼の扉を開いた！', 2.2);
+        showToast(`${curStageMeta.ironKeyName}で東翼の扉を開いた！`, 2.2);
         saveGame(); renderMinimap();
         return true;
       }
-      showToast('錆びた鉄鍵が必要だ（西の地下礼拝所を探せ）', 1.8);
+      showToast(`${curStageMeta.ironKeyName}が必要だ（西側の地下礼拝所を探せ）`, 1.8);
       return false;
     }
     if (doorType === 'silver') {
-      if (world.collected.silverKey) {
-        world.unlockedDoors.silver = true;
+      if (sp.collected.silverKey) {
+        sp.unlockedDoors.silver = true;
         audio.shrineChime();
-        showToast('聖堂の銀鍵で至聖所の扉を開いた！', 2.4);
+        showToast(`${curStageMeta.silverKeyName}で至聖所の扉を開いた！`, 2.4);
         saveGame(); renderMinimap();
         return true;
       }
-      showToast('聖堂の銀鍵が必要だ（東翼の封印を解け）', 1.8);
+      showToast(`${curStageMeta.silverKeyName}が必要だ（東翼の封印を解け）`, 1.8);
       return false;
     }
     if (doorType === 'switch') {
-      showToast('東翼の2つの共鳴スイッチを押せば開くようだ', 1.8);
+      showToast('東翼の2つの仕掛けを起動すれば開くようだ', 1.8);
       return false;
     }
     if (doorType === 'short') {
-      showToast('反対側（鐘楼の祠）のレバーで開く鉄格子だ', 1.8);
+      showToast('反対側の祠にあるレバーで開く鉄格子だ', 1.8);
       return false;
     }
     return false;
@@ -778,12 +901,13 @@
     if (player.state === 'dead') {
       player.t += dt;
       if (player.t > 2.2) {
+        const sp = stProg();
         player.hp = player.maxHp; player.st = player.maxSt;
-        player.poisonTimer = 0;
+        player.poisonTimer = 0; player.iceVx = 0; player.iceVy = 0;
         player.state = 'idle';
-        player.x = world.lastShrinePos.x;
-        player.y = world.lastShrinePos.y;
-        enterRoom(world.lastShrineRoom, false);
+        player.x = sp.lastShrinePos.x;
+        player.y = sp.lastShrinePos.y;
+        enterRoom(sp.lastShrineRoom, false);
       }
       return;
     }
@@ -806,22 +930,59 @@
       }
     }
 
+    // Determine terrain under player's feet (water / sand / ice / sandTrap)
+    const curRoom = rooms[player.roomKey];
+    let terrain = null;
+    for (const z of (curRoom.zones || [])) {
+      if (player.x >= z.x && player.x <= z.x + z.w && player.y >= z.y && player.y <= z.y + z.h) {
+        terrain = z.type; break;
+      }
+    }
+    let inSandTrap = false;
+    for (const st of sandTraps) {
+      if (Math.hypot(player.x - st.x, player.y - st.y) < st.r + player.r) {
+        inSandTrap = true; break;
+      }
+    }
+
     player.moving = false;
     if (player.state === 'idle') {
-      player.x += mx * 78 * dt; player.y += my * 78 * dt;
+      const baseSpd = 78;
+      const spdMult = inSandTrap ? 0.34 : terrain === 'water' ? 0.58 : terrain === 'sand' ? 0.62 : 1.0;
+
+      if (terrain === 'ice' && !inSandTrap) {
+        // Sliding ice momentum physics!
+        const accel = 185;
+        player.iceVx += mx * accel * dt;
+        player.iceVy += my * accel * dt;
+        const drag = Math.pow(0.24, dt);
+        player.iceVx *= drag; player.iceVy *= drag;
+        const spd = Math.hypot(player.iceVx, player.iceVy);
+        if (spd > 96) { player.iceVx = (player.iceVx / spd) * 96; player.iceVy = (player.iceVy / spd) * 96; }
+        player.x += player.iceVx * dt;
+        player.y += player.iceVy * dt;
+      } else {
+        player.iceVx *= Math.pow(0.01, dt); player.iceVy *= Math.pow(0.01, dt);
+        player.x += mx * baseSpd * spdMult * dt;
+        player.y += my * baseSpd * spdMult * dt;
+      }
+
       if (len > 0.1) {
         player.angle = Math.atan2(my, mx);
         player.moving = true;
         const prevStep = Math.floor(player.walkPhase / Math.PI);
-        player.walkPhase += dt * 11.5 * Math.min(1, len);
+        player.walkPhase += dt * (terrain === 'water' || terrain === 'sand' ? 8.5 : 11.5) * Math.min(1, len);
         const curStep = Math.floor(player.walkPhase / Math.PI);
         if (curStep > prevStep) {
           audio.footstep(curStep);
-          // Tiny footstep dust puff at boots!
+          const pCol = terrain === 'water' ? 'rgba(135,205,224,0.6)'
+            : terrain === 'sand' ? 'rgba(218,182,120,0.6)'
+            : terrain === 'ice' ? 'rgba(215,240,255,0.65)'
+            : 'rgba(180,170,160,0.45)';
           particles.push({
             x: player.x + (Math.random() - 0.5) * 4, y: player.y + 4,
             vx: -mx * 14 + (Math.random() - 0.5) * 8, vy: -my * 14 - 4,
-            life: 0.22, col: 'rgba(180,170,160,0.45)'
+            life: 0.24, col: pCol
           });
         }
       }
@@ -865,7 +1026,7 @@
 
   function hitEnemies(hx, hy, hr, dmg, kb) {
     for (const en of activeEnemies) {
-      if (en.hp <= 0 || player.hitIds.has(en.id)) continue;
+      if (en.hp <= 0 || en.submerged || player.hitIds.has(en.id)) continue;
       if (Math.hypot(en.x - hx, en.y - hy) < hr + en.r) {
         player.hitIds.add(en.id);
         en.hp -= dmg; en.flash = 0.14;
@@ -885,7 +1046,7 @@
           audio.bellToll();
           shake = 7;
           shockwaves.push({ x: en.x, y: en.y, r: 12, maxR: 135, speed: 92, atk: en.atk, hit: false });
-          showToast('鐘守の双尾司祭が狂乱した…！', 2.4);
+          showToast(`${curStageMeta.bossName}が狂乱した…！`, 2.4);
         }
         if (en.hp <= 0) handleEnemyDeath(en);
       }
@@ -896,12 +1057,13 @@
     drops.push({ x: en.x, y: en.y, type: 'shard', amount: en.drop });
     burst(en.x, en.y, PAL.gold2, 12, 55);
     if (en.boss) {
-      world.bossDefeated = true;
+      const sp = stProg();
+      sp.bossDefeated = true;
       bossLocked = false;
       audio.severTail();
       audio.setBgm('explore');
       drops.push({ x: en.x, y: en.y + 12, type: 'bossTail', amount: 1 });
-      showBanner('双尾を断ち切った', '鐘守の双尾を拾い、南の《鐘楼の祠》へ捧げよ', '#dec285', 3.4);
+      showBanner('双尾を断ち切った', `${curStageMeta.bossTailName}を拾い、南の祠へ捧げよ`, '#dec285', 3.4);
       saveGame();
       renderMinimap();
     }
@@ -933,9 +1095,19 @@
             en.st = 'windup'; en.t = 0;
             if (en.boss) {
               const r = Math.random();
-              if (r < 0.36) { en.pat = 'bell'; en.windupDur = 0.72; }
-              else if (enraged && r < 0.72) { en.pat = 'pincer'; en.windupDur = 0.55; }
-              else { en.pat = 'whip'; en.windupDur = 0.58; }
+              if (en.stageTheme === 'water' && r < 0.36) {
+                en.pat = 'submerge'; en.windupDur = 0.88; en.submerged = true;
+              } else if (en.stageTheme === 'desert' && r < 0.38) {
+                en.pat = 'sandTrap'; en.windupDur = 0.62;
+              } else if (en.stageTheme === 'snow' && r < 0.42) {
+                en.pat = 'iceSpin'; en.windupDur = 0.55;
+              } else if (r < 0.64) {
+                en.pat = 'bell'; en.windupDur = 0.72;
+              } else if (enraged && r < 0.85) {
+                en.pat = 'pincer'; en.windupDur = 0.55;
+              } else {
+                en.pat = 'whip'; en.windupDur = 0.58;
+              }
             } else if (en.kind === 'acolyte') {
               en.pat = 'bell'; en.windupDur = 0.75;
             } else if (en.kind === 'poisoner') {
@@ -947,9 +1119,35 @@
         }
       } else if (en.st === 'windup') {
         en.t += dt;
+        // Stage 2 Drowned Mother glides underwater toward player while submerged!
+        if (en.pat === 'submerge') {
+          const sa = Math.atan2(player.y - en.y, player.x - en.x);
+          en.x += Math.cos(sa) * 62 * dt;
+          en.y += Math.sin(sa) * 62 * dt;
+        }
         if (en.t >= en.windupDur) {
           en.st = 'attack'; en.t = 0;
-          if (en.pat === 'bell') {
+          if (en.pat === 'submerge') {
+            en.submerged = false;
+            audio.severTail();
+            burst(en.x, en.y, '#7bd0e6', 16, 75);
+            if (Math.hypot(player.x - en.x, player.y - en.y) < 32 + player.r) {
+              damagePlayer(en.atk);
+            }
+          } else if (en.pat === 'sandTrap') {
+            audio.bowSlam();
+            for (const off of [-26, 26]) {
+              const tx = Math.max(WALL + 22, Math.min(RW - WALL - 22, player.x + off));
+              const ty = Math.max(WALL + 22, Math.min(RH - WALL - 22, player.y + (Math.random() - 0.5) * 24));
+              sandTraps.push({ x: tx, y: ty, r: 22, life: 6.5, tick: 0 });
+              burst(tx, ty, PAL.gold2, 10, 45);
+            }
+          } else if (en.pat === 'iceSpin') {
+            audio.spinAttack();
+            en.dashVx = Math.cos(en.ang) * 165;
+            en.dashVy = Math.sin(en.ang) * 165;
+            burst(en.x, en.y, '#c3e8ff', 14, 70);
+          } else if (en.pat === 'bell') {
             // Spawn expanding cursed bell shockwave ring!
             audio.shrineChime();
             shockwaves.push({
@@ -979,14 +1177,16 @@
         }
       } else if (en.st === 'attack') {
         en.t += dt;
-        if (en.pat === 'pincer') {
+        if (en.pat === 'pincer' || en.pat === 'iceSpin') {
           en.x += en.dashVx * dt; en.y += en.dashVy * dt;
-          en.dashVx *= Math.pow(0.06, dt); en.dashVy *= Math.pow(0.06, dt);
-          if (Math.hypot(player.x - en.x, player.y - en.y) < 22 + player.r) {
+          const damp = en.pat === 'iceSpin' ? 0.22 : 0.06;
+          en.dashVx *= Math.pow(damp, dt); en.dashVy *= Math.pow(damp, dt);
+          const hitR = en.pat === 'iceSpin' ? 28 : 22;
+          if (Math.hypot(player.x - en.x, player.y - en.y) < hitR + player.r) {
             damagePlayer(en.atk);
           }
         }
-        const dur = en.pat === 'pincer' ? 0.42 : 0.28;
+        const dur = (en.pat === 'pincer' || en.pat === 'iceSpin') ? 0.48 : 0.28;
         if (en.t >= dur) {
           en.st = 'idle';
           en.cd = en.boss ? (en.pat === 'pincer' ? 1.15 : (enraged ? 0.85 : 1.1)) : 1.25;
@@ -1068,6 +1268,20 @@
       }
       if (c.life <= 0) poisonClouds.splice(i, 1);
     }
+
+    // 3. Stage 3 Boss Sand-Thread Traps
+    for (let i = sandTraps.length - 1; i >= 0; i--) {
+      const st = sandTraps[i];
+      st.life -= dt;
+      if (player.state !== 'dead' && Math.hypot(player.x - st.x, player.y - st.y) < st.r + player.r) {
+        st.tick += dt;
+        if (st.tick >= 0.75) {
+          st.tick = 0;
+          damagePlayer(8);
+        }
+      }
+      if (st.life <= 0) sandTraps.splice(i, 1);
+    }
   }
 
   function damagePlayer(amt) {
@@ -1081,7 +1295,7 @@
       player.state = 'dead'; player.t = 0;
       world.deaths = (world.deaths || 0) + 1;
       if (player.shards > 0) {
-        bloodstain = { roomKey: player.roomKey, x: player.x, y: player.y, amount: player.shards };
+        bloodstain = { stage: world.stage, roomKey: player.roomKey, x: player.x, y: player.y, amount: player.shards };
         player.shards = 0;
       }
       audio.death();
@@ -1095,16 +1309,17 @@
   function updateItemsAndDrops(dt) {
     if (player.state === 'dead') return;
     const room = rooms[player.roomKey];
+    const sp = stProg();
     // Room fixed item (Key or Shard Cache)
-    if (room.item && !world.collected[room.item.id]) {
+    if (room.item && !sp.collected[room.item.id]) {
       if (Math.hypot(player.x - room.item.x, player.y - room.item.y) < 16) {
-        world.collected[room.item.id] = true;
+        sp.collected[room.item.id] = true;
         audio.shrineChime();
         burst(room.item.x, room.item.y, PAL.gold2, 16, 65);
         if (room.item.type === 'ironKey') {
-          showToast('【錆びた鉄鍵】を手に入れた！（東翼の扉が開く）', 3.0);
+          showToast(`【${curStageMeta.ironKeyName}】を手に入れた！（東翼の扉が開く）`, 3.0);
         } else if (room.item.type === 'silverKey') {
-          showToast('【聖堂の銀鍵】を手に入れた！（至聖所の扉が開く）', 3.0);
+          showToast(`【${curStageMeta.silverKeyName}】を手に入れた！（至聖所の扉が開く）`, 3.0);
         } else if (room.item.type === 'shards') {
           player.shards += room.item.amount;
           showToast(`大きな髪束（+${room.item.amount}）を得た`, 2.2);
@@ -1123,9 +1338,9 @@
           player.shards += d.amount;
           audio.shardPickup();
         } else if (d.type === 'bossTail') {
-          world.heldBossTail = true;
+          sp.heldBossTail = true;
           audio.shrineChime();
-          showToast('【鐘守の双尾】を取得！南の祠で女神に捧げよ', 3.2);
+          showToast(`【${curStageMeta.bossTailName}】を取得！南の祠で女神に捧げよ`, 3.2);
           saveGame();
         }
         drops.splice(i, 1);
@@ -1133,7 +1348,7 @@
     }
 
     // Bloodstain recovery
-    if (bloodstain && bloodstain.roomKey === player.roomKey) {
+    if (bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === player.roomKey) {
       if (Math.hypot(player.x - bloodstain.x, player.y - bloodstain.y) < 14) {
         player.shards += bloodstain.amount;
         bloodstain = null;
@@ -1169,11 +1384,12 @@
     lvVal.textContent = player.level;
     shardsVal.textContent = player.shards;
 
+    const sp = stProg();
     let kHtml = '';
     if (player.poisonTimer > 0) kHtml += '<span class="key-badge" style="border-color:#63a845;color:#9ef078;">毒</span>';
-    if (world.collected.ironKey) kHtml += '<span class="key-badge">鉄鍵</span>';
-    if (world.collected.silverKey) kHtml += '<span class="key-badge" style="border-color:#dcd3c7;color:#fff;">銀鍵</span>';
-    if (world.heldBossTail) kHtml += '<span class="key-badge" style="border-color:#b82538;color:#f0a8b0;">ボスの双尾</span>';
+    if (sp.collected.ironKey) kHtml += '<span class="key-badge">鉄鍵</span>';
+    if (sp.collected.silverKey) kHtml += '<span class="key-badge" style="border-color:#dcd3c7;color:#fff;">銀鍵</span>';
+    if (sp.heldBossTail) kHtml += '<span class="key-badge" style="border-color:#b82538;color:#f0a8b0;">ボスの双尾</span>';
     keysRow.innerHTML = kHtml;
 
     const boss = activeEnemies.find(e => e.boss && e.hp > 0);
@@ -1227,8 +1443,12 @@
   }
 
   function drawRoomBase(room, drawLiveItems) {
-    // Cached high-density stone masonry, cracks, moss, carpet filigree & brick walls
-    ctx.drawImage(getRoomBackground(room, RW, RH, WALL), 0, 0);
+    const sp = stProg();
+    // Cached high-density stone masonry per stage theme
+    ctx.drawImage(getRoomBackground(room, RW, RH, WALL, curStageMeta.theme), 0, 0);
+
+    // Stage terrain zones (Water / Deep Sand / Slippery Ice)
+    drawZones(ctx, room.zones, time);
 
     // Doors
     drawDoor(room.doors.n, 'n');
@@ -1266,7 +1486,7 @@
     }
 
     // Switch
-    if (room.sw) drawSwitch(ctx, room.sw.x, room.sw.y, !!world.switches[room.sw.id]);
+    if (room.sw) drawSwitch(ctx, room.sw.x, room.sw.y, !!sp.switches[room.sw.id]);
 
     // Lore Tablet
     if (room.lore) {
@@ -1281,11 +1501,11 @@
 
     // Shrine
     if (room.shrine) {
-      drawShrine(ctx, room.shrine.x, room.shrine.y, time, world.lastShrineRoom === room.key);
+      drawShrine(ctx, room.shrine.x, room.shrine.y, time, sp.lastShrineRoom === room.key);
     }
 
     // Collectible item
-    if (drawLiveItems && room.item && !world.collected[room.item.id]) {
+    if (drawLiveItems && room.item && !sp.collected[room.item.id]) {
       if (room.item.type === 'ironKey' || room.item.type === 'silverKey') {
         drawKey(ctx, room.item.x, room.item.y, room.item.type === 'silverKey' ? 'silver' : 'iron', time);
       } else {
@@ -1347,7 +1567,7 @@
 
   function drawDynamicEntities(room) {
     // Bloodstain (glowing severed hair-relic)
-    if (bloodstain && bloodstain.roomKey === room.key) {
+    if (bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === room.key) {
       const p = 1 + Math.sin(time * 6) * 0.2;
       const bx = bloodstain.x * S, by = bloodstain.y * S;
       ctx.fillStyle = 'rgba(222, 194, 133, 0.28)';
@@ -1375,6 +1595,21 @@
         px(ctx, dx + 5, dy - 9, 3, 15, PAL.flesh3);
         px(ctx, dx - 6, dy - 2, 12, 5, PAL.gold3);
       }
+    }
+
+    // Stage 3 Boss Sand-Thread Traps
+    for (const st of sandTraps) {
+      const sx = st.x * S, sy = st.y * S, sr = st.r * S;
+      ctx.fillStyle = 'rgba(173, 132, 68, 0.34)';
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(218, 178, 102, 0.72)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.stroke();
+      // Woven web threads
+      ctx.beginPath();
+      ctx.moveTo(sx - sr, sy); ctx.lineTo(sx + sr, sy);
+      ctx.moveTo(sx, sy - sr); ctx.lineTo(sx, sy + sr);
+      ctx.stroke();
     }
 
     // Lingering Poison Clouds
@@ -1446,9 +1681,12 @@
   }
 
   function drawAtmosphericOverlay(room) {
-    // Floating fine ash motes
-    ctx.fillStyle = 'rgba(216, 207, 196, 0.28)';
-    for (const a of ash) ctx.fillRect(Math.round(a.x * S), Math.round(a.y * S), 2, 2);
+    // Floating stage motes (ash / mist / sand / snow)
+    ctx.fillStyle = curStageMeta.theme === 'snow' ? 'rgba(235, 245, 255, 0.55)'
+      : curStageMeta.theme === 'desert' ? 'rgba(222, 186, 122, 0.38)'
+      : curStageMeta.theme === 'water' ? 'rgba(155, 210, 230, 0.30)'
+      : 'rgba(216, 207, 196, 0.28)';
+    for (const a of ash) ctx.fillRect(Math.round(a.x * S), Math.round(a.y * S), curStageMeta.theme === 'snow' ? 3 : 2, curStageMeta.theme === 'snow' ? 3 : 2);
 
     // Oppressive dark gothic radial vignette around player
     const g = ctx.createRadialGradient(player.x * S, player.y * S, 76, player.x * S, player.y * S, 380);
@@ -1469,6 +1707,7 @@
 
   // ===== MINIMAP (5x4 = 20 rooms) =====
   function renderMinimap() {
+    const sp = stProg();
     mmCtx.fillStyle = '#09070c';
     mmCtx.fillRect(0, 0, 78, 64);
     const cellW = 13, cellH = 13, padX = 6, padY = 6;
@@ -1478,7 +1717,7 @@
         const room = rooms[key];
         const x = padX + gx * cellW;
         const y = padY + gy * cellH;
-        const visited = !!world.visited[key];
+        const visited = !!sp.visited[key];
         const isCur = player.roomKey === key;
 
         if (!visited && !room.isBossRoom) {
@@ -1489,23 +1728,19 @@
         mmCtx.fillStyle = isCur ? '#dcd3c7' : room.isBossRoom ? '#5e141c' : '#2e2938';
         mmCtx.fillRect(x + 1, y + 1, cellW - 2, cellH - 2);
 
-        // Shrine marker (gold)
         if (room.shrine) {
           mmCtx.fillStyle = '#dec285';
           mmCtx.fillRect(x + 5, y + 5, 3, 3);
         }
-        // Uncollected key / switch marker
-        if (visited && ((room.item && !world.collected[room.item.id]) || (room.sw && !world.switches[room.sw.id]))) {
+        if (visited && ((room.item && !sp.collected[room.item.id]) || (room.sw && !sp.switches[room.sw.id]))) {
           mmCtx.fillStyle = '#73c2fb';
           mmCtx.fillRect(x + 5, y + 5, 3, 3);
         }
-        // Boss marker
-        if (room.isBossRoom && !world.bossDefeated) {
+        if (room.isBossRoom && !sp.bossDefeated) {
           mmCtx.fillStyle = '#c2515c';
           mmCtx.fillRect(x + 4, y + 4, 5, 5);
         }
-        // Dropped Tail Shards (bloodstain) marker!
-        if (bloodstain && bloodstain.roomKey === key) {
+        if (bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === key) {
           mmCtx.fillStyle = '#f2dfb0';
           mmCtx.fillRect(x + 3, y + 3, 7, 7);
           mmCtx.fillStyle = '#a12f3f';
