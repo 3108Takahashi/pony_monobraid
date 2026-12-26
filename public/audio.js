@@ -8,6 +8,17 @@ class DarkAudio {
     this.bgmStep = 0;
     this.bossTrack = null;
     this.titleTrack = null;
+    this.endingTrack = null;
+  }
+
+  ensureEndingTrack() {
+    if (!this.endingTrack) {
+      this.endingTrack = new Audio('assets/ending_bgm.mp3');
+      this.endingTrack.loop = true;
+      this.endingTrack.volume = 0.55;
+      this.endingTrack.preload = 'auto';
+    }
+    return this.endingTrack;
   }
 
   ensureTitleTrack() {
@@ -47,10 +58,13 @@ class DarkAudio {
       this.stopBgmTimer();
       if (this.bossTrack) this.bossTrack.pause();
       if (this.titleTrack) this.titleTrack.pause();
+      if (this.endingTrack) this.endingTrack.pause();
     } else if (this.bgmMode === 'boss') {
       this.ensureBossTrack().play().catch(() => {});
     } else if (this.bgmMode === 'title') {
       this.ensureTitleTrack().play().catch(() => {});
+    } else if (this.bgmMode === 'ending') {
+      this.ensureEndingTrack().play().catch(() => {});
     } else if (this.bgmMode !== 'none') {
       this.startBgmLoop();
     }
@@ -58,9 +72,11 @@ class DarkAudio {
 
   setBgm(mode) {
     if (this.bgmMode === mode) {
-      // Retry play if browser autoplay previously blocked title track
+      // Retry play if browser autoplay previously blocked title/ending track
       if (mode === 'title' && !this.muted && this.titleTrack && this.titleTrack.paused) {
         this.titleTrack.play().catch(() => {});
+      } else if (mode === 'ending' && !this.muted && this.endingTrack && this.endingTrack.paused) {
+        this.endingTrack.play().catch(() => {});
       }
       return;
     }
@@ -69,17 +85,26 @@ class DarkAudio {
     this.stopBgmTimer();
     if (mode === 'title') {
       if (this.bossTrack) { this.bossTrack.pause(); this.bossTrack.currentTime = 0; }
+      if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
       const track = this.ensureTitleTrack();
       track.currentTime = 0;
       if (!this.muted) track.play().catch(() => {});
     } else if (mode === 'boss') {
       if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
+      if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
       const track = this.ensureBossTrack();
+      track.currentTime = 0;
+      if (!this.muted) track.play().catch(() => {});
+    } else if (mode === 'ending') {
+      if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
+      if (this.bossTrack) { this.bossTrack.pause(); this.bossTrack.currentTime = 0; }
+      const track = this.ensureEndingTrack();
       track.currentTime = 0;
       if (!this.muted) track.play().catch(() => {});
     } else {
       if (this.titleTrack) { this.titleTrack.pause(); this.titleTrack.currentTime = 0; }
       if (this.bossTrack) { this.bossTrack.pause(); this.bossTrack.currentTime = 0; }
+      if (this.endingTrack) { this.endingTrack.pause(); this.endingTrack.currentTime = 0; }
       if (mode !== 'none' && !this.muted) {
         this.startBgmLoop();
       }

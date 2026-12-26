@@ -526,7 +526,11 @@
     clearModal.classList.remove('open');
     advanceToStage(world.stage + 1);
   };
-  document.getElementById('end-close').onclick = () => { modalOpen = false; endingModal.classList.remove('open'); };
+  document.getElementById('end-close').onclick = () => {
+    modalOpen = false;
+    endingModal.classList.remove('open');
+    audio.setBgm('explore');
+  };
   document.getElementById('end-replay').onclick = () => {
     endingModal.classList.remove('open');
     playDivineRetributionCutscene();
@@ -693,6 +697,7 @@
   function openEndingModal() {
     modalOpen = true;
     audio.bellToll();
+    audio.setBgm('ending');
     if (world.clearTimeSeconds === null) {
       world.clearTimeSeconds = Math.floor(world.playSeconds || 0);
       saveGame();
