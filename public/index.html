@@ -132,6 +132,48 @@
   #banner-h { font-size: 24px; letter-spacing: 0.24em; text-shadow: 0 0 20px rgba(160,25,40,0.7); }
   #banner-p { font-size: 11.5px; color: #c7bab0; margin-top: 10px; line-height: 1.7; letter-spacing: 0.08em; }
 
+  /* Initial Intro Notice Overlay (unlocks OP BGM on first tap!) */
+  #intro-notice {
+    position: absolute; inset: 0; z-index: 50;
+    background: rgba(5, 4, 7, 0.94);
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; cursor: pointer;
+    transition: opacity 0.6s ease;
+  }
+  #intro-notice.hidden { opacity: 0; pointer-events: none; }
+  .notice-card {
+    width: 100%; max-width: 310px;
+    background: rgba(16, 12, 20, 0.96);
+    border: 1px solid #7a664b; padding: 24px 18px 20px;
+    text-align: center;
+    box-shadow: 0 0 40px rgba(0,0,0,0.95);
+  }
+  .notice-eyebrow {
+    font-size: 10px; letter-spacing: 0.28em; color: #b89758;
+    margin-bottom: 14px;
+  }
+  .notice-body {
+    font-size: 12.5px; color: #dfd4c7; line-height: 1.9;
+    letter-spacing: 0.05em; margin-bottom: 14px;
+  }
+  .notice-body b { color: #f2dfb0; font-weight: 600; }
+  .notice-link {
+    display: inline-block; color: #dec285; font-size: 11.5px;
+    letter-spacing: 0.08em; margin-bottom: 14px;
+  }
+  .notice-sound {
+    font-size: 10px; color: #9c8f84; margin-bottom: 18px;
+  }
+  .notice-tap {
+    font-size: 12px; letter-spacing: 0.24em; color: #f2dfb0;
+    border-top: 1px solid #352a32; padding-top: 14px;
+    animation: noticePulse 1.8s ease-in-out infinite;
+  }
+  @keyframes noticePulse {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
+  }
+
   /* Title / TOP Screen */
   #title-screen {
     position: absolute; inset: 0; z-index: 40;
@@ -277,6 +319,19 @@
   <div id="gesture-hint">スライド: 移動 ｜ タップ: お辞儀 ｜ 長押し: 溜め回転 ｜ 素早く弾く: 回避</div>
 
   <div id="banner"><div id="banner-h"></div><div id="banner-p"></div></div>
+
+  <div id="intro-notice">
+    <div class="notice-card">
+      <div class="notice-eyebrow">— NOTICE —</div>
+      <div class="notice-body">
+        <b>pony-evo.pages.dev</b> での成長レベルによって、<br>
+        本作の祠で <b>「女神の恩寵」</b> を受けられます。<br>
+        <span style="font-size:11px;color:#b8aa9c;">（同じ Google アカウントでログインすると連動）</span>
+      </div>
+      <div class="notice-sound">※BGM・効果音が再生されます（画面右上で消音可）</div>
+      <div class="notice-tap">タップして進む</div>
+    </div>
+  </div>
 
   <div id="title-screen">
     <div class="title-art">
