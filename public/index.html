@@ -288,20 +288,30 @@
     position: fixed; inset: 0; z-index: 60;
     background: rgba(4, 3, 6, 0.96);
     display: none; flex-direction: column; align-items: center; justify-content: center;
-    padding: 12px; cursor: zoom-out;
+    padding: 12px;
   }
   #art-lightbox.open { display: flex; }
+  #art-lightbox-close {
+    position: absolute; top: 12px; right: 12px; z-index: 62;
+    padding: 6px 12px; font-family: inherit; font-size: 12px; letter-spacing: 0.08em;
+    background: rgba(24, 18, 28, 0.92); border: 1px solid #8a7352; color: #f2dfb0; cursor: pointer;
+  }
+  #art-lightbox-stage {
+    flex: 1; width: 100%; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; position: relative; touch-action: none;
+  }
   #art-lightbox img {
-    max-width: 96vw; max-height: 84vh; width: auto; height: auto;
+    max-width: 96vw; max-height: 82vh; width: auto; height: auto;
     object-fit: contain; border: 1px solid #8a7352;
     box-shadow: 0 0 36px rgba(0, 0, 0, 0.95);
+    transform-origin: center center; will-change: transform;
   }
   #art-lightbox-cap {
-    margin-top: 10px; font-size: 12px; color: #f2dfb0;
-    letter-spacing: 0.1em; text-align: center;
+    margin-top: 8px; font-size: 12px; color: #f2dfb0;
+    letter-spacing: 0.1em; text-align: center; flex-shrink: 0;
   }
   #art-lightbox-hint {
-    margin-top: 4px; font-size: 10px; color: #9c8f83; letter-spacing: 0.08em;
+    margin-top: 3px; font-size: 10px; color: #9c8f83; letter-spacing: 0.06em; text-align: center; flex-shrink: 0;
   }
   .lore-text {
     font-size: 11.5px; color: #d8cfc4; line-height: 1.75; white-space: pre-line;
@@ -521,9 +531,12 @@
   </div>
 
   <div id="art-lightbox">
-    <img id="art-lightbox-img" src="" alt="Full Illustration">
+    <button id="art-lightbox-close">× 閉じる</button>
+    <div id="art-lightbox-stage">
+      <img id="art-lightbox-img" src="" alt="Full Illustration">
+    </div>
     <div id="art-lightbox-cap"></div>
-    <div id="art-lightbox-hint">タップで閉じる</div>
+    <div id="art-lightbox-hint">ピンチで拡大縮小 ／ ドラッグで移動 ／ ダブルタップで切替</div>
   </div>
 
   <div id="ending-cutscene">

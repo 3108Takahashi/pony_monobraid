@@ -682,18 +682,96 @@
     audio.setBgm('title');
   };
 
-  // Fullscreen Lightbox for Gallery & Stage Clear / Ending artworks
+  // Fullscreen Lightbox with 2-finger pinch-zoom, 1-finger pan, double-tap & wheel zoom
   const artLightbox = document.getElementById('art-lightbox');
+  const artLightboxStage = document.getElementById('art-lightbox-stage');
   const artLightboxImg = document.getElementById('art-lightbox-img');
   const artLightboxCap = document.getElementById('art-lightbox-cap');
+  const artLightboxClose = document.getElementById('art-lightbox-close');
+  let lbScale = 1, lbX = 0, lbY = 0;
+  let lbPinchDist0 = 0, lbPinchScale0 = 1, lbLastTap = 0;
+  const lbPtrs = new Map();
+
+  function applyLbTransform() {
+    if (lbScale <= 1.01) { lbScale = 1; lbX = 0; lbY = 0; }
+    else {
+      const maxX = (artLightboxImg.offsetWidth * (lbScale - 1)) * 0.55;
+      const maxY = (artLightboxImg.offsetHeight * (lbScale - 1)) * 0.55;
+      lbX = Math.max(-maxX, Math.min(maxX, lbX));
+      lbY = Math.max(-maxY, Math.min(maxY, lbY));
+    }
+    artLightboxImg.style.transform = `translate(${lbX.toFixed(1)}px, ${lbY.toFixed(1)}px) scale(${lbScale.toFixed(3)})`;
+  }
+
+  function closeArtLightbox() {
+    if (!artLightbox) return;
+    artLightbox.classList.remove('open');
+    lbPtrs.clear();
+    lbScale = 1; lbX = 0; lbY = 0;
+    applyLbTransform();
+  }
+
   function openArtLightbox(src, caption = '') {
     if (!artLightbox) return;
+    lbPtrs.clear();
+    lbScale = 1; lbX = 0; lbY = 0;
     artLightboxImg.src = src;
     artLightboxCap.textContent = caption;
+    applyLbTransform();
     artLightbox.classList.add('open');
   }
-  if (artLightbox) {
-    artLightbox.onclick = () => artLightbox.classList.remove('open');
+
+  if (artLightboxClose) artLightboxClose.onclick = e => { e.stopPropagation(); closeArtLightbox(); };
+  if (artLightboxStage) {
+    artLightboxStage.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      artLightboxStage.setPointerCapture(e.pointerId);
+      lbPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (lbPtrs.size === 2) {
+        const pts = [...lbPtrs.values()];
+        lbPinchDist0 = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        lbPinchScale0 = lbScale;
+      } else if (lbPtrs.size === 1) {
+        const now = performance.now();
+        if (now - lbLastTap < 280) {
+          lbScale = lbScale > 1.2 ? 1 : 2.3;
+          if (lbScale === 1) { lbX = 0; lbY = 0; }
+          applyLbTransform();
+          lbLastTap = 0;
+        } else {
+          lbLastTap = now;
+        }
+      }
+    });
+    artLightboxStage.addEventListener('pointermove', e => {
+      if (!lbPtrs.has(e.pointerId)) return;
+      e.stopPropagation();
+      const prev = lbPtrs.get(e.pointerId);
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      lbPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (lbPtrs.size === 2) {
+        const pts = [...lbPtrs.values()];
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lbPinchDist0 > 0) {
+          lbScale = Math.max(1, Math.min(3.5, lbPinchScale0 * (d / lbPinchDist0)));
+          applyLbTransform();
+        }
+      } else if (lbPtrs.size === 1 && lbScale > 1) {
+        lbX += dx; lbY += dy;
+        applyLbTransform();
+      }
+    });
+    const endLbPtr = e => {
+      lbPtrs.delete(e.pointerId);
+      if (lbPtrs.size < 2) lbPinchDist0 = 0;
+    };
+    artLightboxStage.addEventListener('pointerup', endLbPtr);
+    artLightboxStage.addEventListener('pointercancel', endLbPtr);
+    artLightboxStage.addEventListener('wheel', e => {
+      e.preventDefault();
+      lbScale = Math.max(1, Math.min(3.5, lbScale + (e.deltaY < 0 ? 0.25 : -0.25)));
+      applyLbTransform();
+    }, { passive: false });
   }
   document.getElementById('gal-img').onclick = () => {
     const a = GALLERY_ARTS[galArtIdx];
