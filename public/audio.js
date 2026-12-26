@@ -6,6 +6,17 @@ class DarkAudio {
     this.bgmMode = 'none'; // 'none' | 'explore' | 'boss'
     this.bgmTimer = null;
     this.bgmStep = 0;
+    this.bossTrack = null;
+  }
+
+  ensureBossTrack() {
+    if (!this.bossTrack) {
+      this.bossTrack = new Audio('assets/boss_bgm.mp3');
+      this.bossTrack.loop = true;
+      this.bossTrack.volume = 0.55;
+      this.bossTrack.preload = 'auto';
+    }
+    return this.bossTrack;
   }
 
   init() {
@@ -16,12 +27,19 @@ class DarkAudio {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    this.ensureBossTrack();
   }
 
   setMuted(m) {
     this.muted = m;
-    if (m) this.stopBgmTimer();
-    else if (this.bgmMode !== 'none') this.startBgmLoop();
+    if (m) {
+      this.stopBgmTimer();
+      if (this.bossTrack) this.bossTrack.pause();
+    } else if (this.bgmMode === 'boss') {
+      this.ensureBossTrack().play().catch(() => {});
+    } else if (this.bgmMode !== 'none') {
+      this.startBgmLoop();
+    }
   }
 
   setBgm(mode) {
@@ -29,8 +47,18 @@ class DarkAudio {
     this.bgmMode = mode;
     this.bgmStep = 0;
     this.stopBgmTimer();
-    if (mode !== 'none' && !this.muted) {
-      this.startBgmLoop();
+    if (mode === 'boss') {
+      const track = this.ensureBossTrack();
+      track.currentTime = 0;
+      if (!this.muted) track.play().catch(() => {});
+    } else {
+      if (this.bossTrack) {
+        this.bossTrack.pause();
+        this.bossTrack.currentTime = 0;
+      }
+      if (mode !== 'none' && !this.muted) {
+        this.startBgmLoop();
+      }
     }
   }
 
