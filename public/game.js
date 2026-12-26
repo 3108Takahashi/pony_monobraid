@@ -1489,25 +1489,37 @@
             en.st = 'windup'; en.t = 0;
             if (en.boss) {
               const r = Math.random();
-              // Ranged preference when far (> 62px): high chance of Charged Twin Vacuum Blades!
-              if (dist > 64 && r < 0.56) {
-                en.pat = 'vacuum'; en.windupDur = enraged ? 0.72 : 0.84;
-                audio.chargeTick(0.8);
-              } else if (en.stageTheme === 'water' && r < 0.34) {
-                en.pat = 'submerge'; en.windupDur = 0.85; en.submerged = true;
-              } else if (en.stageTheme === 'desert' && r < 0.36) {
-                en.pat = 'sandTrap'; en.windupDur = 0.60;
-              } else if (en.stageTheme === 'snow' && r < 0.40) {
-                en.pat = 'iceSpin'; en.windupDur = 0.52;
-              } else if (r < 0.58) {
-                en.pat = 'vacuum'; en.windupDur = enraged ? 0.72 : 0.84;
-                audio.chargeTick(0.8);
-              } else if (r < 0.78) {
-                en.pat = 'bell'; en.windupDur = 0.70;
-              } else if (enraged && r < 0.92) {
-                en.pat = 'pincer'; en.windupDur = 0.50;
+              if (dist > 54) {
+                // Mid / Far range: ONLY choose attacks that actually reach the player (no melee whiffs!)
+                if (en.stageTheme === 'water' && r < 0.30) {
+                  en.pat = 'submerge'; en.windupDur = 0.80; en.submerged = true;
+                } else if (en.stageTheme === 'desert' && r < 0.32) {
+                  en.pat = 'sandTrap'; en.windupDur = 0.56;
+                } else if (en.stageTheme === 'snow' && r < 0.36) {
+                  en.pat = 'iceSpin'; en.windupDur = 0.48;
+                } else if (r < 0.72) {
+                  en.pat = 'vacuum'; en.windupDur = enraged ? 0.70 : 0.82;
+                  audio.chargeTick(0.8);
+                } else if (dist <= 92 && r < 0.88) {
+                  en.pat = 'pincer'; en.windupDur = enraged ? 0.34 : 0.38;
+                } else {
+                  en.pat = 'bell'; en.windupDur = 0.66;
+                }
               } else {
-                en.pat = 'whip'; en.windupDur = 0.54;
+                // Close range: snappy melee whip / pincer + occasional signature / shockwave
+                if (r < 0.44) {
+                  en.pat = 'whip'; en.windupDur = enraged ? 0.32 : 0.37;
+                } else if (r < 0.68) {
+                  en.pat = 'pincer'; en.windupDur = enraged ? 0.34 : 0.38;
+                } else if (en.stageTheme === 'water' && r < 0.82) {
+                  en.pat = 'submerge'; en.windupDur = 0.78; en.submerged = true;
+                } else if (en.stageTheme === 'desert' && r < 0.82) {
+                  en.pat = 'sandTrap'; en.windupDur = 0.55;
+                } else if (en.stageTheme === 'snow' && r < 0.86) {
+                  en.pat = 'iceSpin'; en.windupDur = 0.46;
+                } else {
+                  en.pat = 'bell'; en.windupDur = 0.64;
+                }
               }
             } else if (en.kind === 'acolyte') {
               en.pat = 'bell'; en.windupDur = 0.75;
@@ -1589,17 +1601,23 @@
             poisonClouds.push({ x: tx, y: ty, r: 19, life: 4.0, maxLife: 4.0 });
             burst(tx, ty, '#63a845', 10, 42);
           } else if (en.pat === 'pincer') {
-            en.dashVx = Math.cos(en.ang) * 145;
-            en.dashVy = Math.sin(en.ang) * 145;
+            audio.bowSlam();
+            en.dashVx = Math.cos(en.ang) * 155;
+            en.dashVy = Math.sin(en.ang) * 155;
           } else {
-            const reach = en.boss ? 26 : 16;
-            const rad = en.boss ? 21 : 13;
+            if (en.boss) {
+              audio.bowSlam();
+              en.x += Math.cos(en.ang) * 8;
+              en.y += Math.sin(en.ang) * 8;
+            }
+            const reach = en.boss ? 28 : 16;
+            const rad = en.boss ? 22 : 13;
             const hx = en.x + Math.cos(en.ang) * reach;
             const hy = en.y + Math.sin(en.ang) * reach;
             if (Math.hypot(player.x - hx, player.y - hy) < rad + player.r) {
               damagePlayer(en.atk);
             }
-            burst(hx, hy, PAL.crimson2, 8, 45);
+            burst(hx, hy, PAL.crimson2, en.boss ? 12 : 8, en.boss ? 55 : 45);
           }
         }
       } else if (en.st === 'attack') {
