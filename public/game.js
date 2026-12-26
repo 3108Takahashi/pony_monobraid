@@ -10,16 +10,17 @@
 
   const SAVE_KEY = 'monobraid_stage1_v1';
 
-  function createEmptyStageProgress() {
+  function createEmptyStageProgress(stageNum = 1) {
+    const startKey = (STAGE_META[stageNum] && STAGE_META[stageNum].startRoom) || '2,3';
     return {
-      visited: { '2,3': true },
+      visited: { [startKey]: true },
       collected: {},
       switches: {},
       unlockedDoors: {},
       bossDefeated: false,
       bossTailOffered: false,
       heldBossTail: false,
-      lastShrineRoom: '2,3',
+      lastShrineRoom: startKey,
       lastShrinePos: { x: 120, y: 215 }
     };
   }
@@ -35,10 +36,10 @@
     endlessBestKills: 0,
     graceClaimedStages: {}, // { stage1: true, stage2: true, ... }
     stages: {
-      1: createEmptyStageProgress(),
-      2: createEmptyStageProgress(),
-      3: createEmptyStageProgress(),
-      4: createEmptyStageProgress()
+      1: createEmptyStageProgress(1),
+      2: createEmptyStageProgress(2),
+      3: createEmptyStageProgress(3),
+      4: createEmptyStageProgress(4)
     }
   };
 
@@ -100,18 +101,24 @@
   function switchStage(stageNum, resetToStart = false) {
     world.stage = Math.max(1, Math.min(4, stageNum));
     slainInRun = {};
-    if (!world.stages[world.stage]) world.stages[world.stage] = createEmptyStageProgress();
+    if (!world.stages[world.stage]) world.stages[world.stage] = createEmptyStageProgress(world.stage);
     curStageMeta = STAGE_META[world.stage];
     rooms = buildStageRooms(world.stage);
     document.getElementById('boss-name').textContent = curStageMeta.bossName;
     const sp = stProg();
+    const startKey = curStageMeta.startRoom || '2,3';
+    // If migrating from an older layout where lastShrineRoom no longer has a shrine, safely reset to stage start shrine
+    if (!rooms[sp.lastShrineRoom] || !rooms[sp.lastShrineRoom].shrine) {
+      sp.lastShrineRoom = startKey;
+      sp.lastShrinePos = { x: 120, y: 215 };
+    }
     if (resetToStart) {
-      player.roomKey = '2,3';
+      player.roomKey = startKey;
       player.x = 120; player.y = 215;
       player.hp = player.maxHp; player.st = player.maxSt;
-      player.poisonTimer = 0; player.iceVx = 0; player.iceVy = 0;
+      player.poisonTimer = 0; player.poisonTick = 0; player.iceVx = 0; player.iceVy = 0;
     } else {
-      player.roomKey = sp.lastShrineRoom || '2,3';
+      player.roomKey = sp.lastShrineRoom || startKey;
       player.x = sp.lastShrinePos?.x || 120;
       player.y = sp.lastShrinePos?.y || 215;
     }
@@ -148,7 +155,7 @@
         world.endlessBestKills = s.world.endlessBestKills || 0;
         world.graceClaimedStages = s.world.graceClaimedStages || {};
         for (let i = 1; i <= 4; i++) {
-          world.stages[i] = Object.assign(createEmptyStageProgress(), s.world.stages?.[i] || {});
+          world.stages[i] = Object.assign(createEmptyStageProgress(i), s.world.stages?.[i] || {});
         }
       }
     }
@@ -1807,7 +1814,7 @@
         audio.shrineChime();
         burst(room.item.x, room.item.y, PAL.gold2, 16, 65);
         if (room.item.type === 'ironKey') {
-          showToast(`【${curStageMeta.ironKeyName}】を手に入れた！（東翼の扉が開く）`, 3.0);
+          showToast(`【${curStageMeta.ironKeyName}】を手に入れた！（鉄格子の扉が開く）`, 3.0);
         } else if (room.item.type === 'silverKey') {
           showToast(`【${curStageMeta.silverKeyName}】を手に入れた！（至聖所の扉が開く）`, 3.0);
         } else if (room.item.type === 'shards') {

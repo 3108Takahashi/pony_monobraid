@@ -15,6 +15,7 @@ window.StageData = (() => {
       id: 1,
       name: '朽ちた鐘楼聖堂',
       theme: 'cathedral',
+      startRoom: '2,3',
       bossName: '鐘守の双尾司祭',
       bossTailName: '鐘守の双尾',
       ironKeyName: '錆びた鉄鍵',
@@ -26,6 +27,7 @@ window.StageData = (() => {
       id: 2,
       name: '水没せし洗礼神殿',
       theme: 'water',
+      startRoom: '0,3',
       bossName: '溺死の双尾聖母',
       bossTailName: '溺死聖母の双尾',
       ironKeyName: '水門の鉄鍵',
@@ -37,6 +39,7 @@ window.StageData = (() => {
       id: 3,
       name: '風化の砂漠神殿',
       theme: 'desert',
+      startRoom: '0,2',
       bossName: '砂織の双尾預言者',
       bossTailName: '砂織預言者の双尾',
       ironKeyName: '砂葬の鉄鍵',
@@ -48,6 +51,7 @@ window.StageData = (() => {
       id: 4,
       name: '凍てつく贖罪の雪神殿',
       theme: 'snow',
+      startRoom: '4,3',
       bossName: '白銀の双尾教皇',
       bossTailName: '白銀教皇の双尾',
       ironKeyName: '凍てつく鉄鍵',
@@ -213,220 +217,427 @@ window.StageData = (() => {
     return rooms;
   }
 
-  // Helper to generate rich 20-room temple layouts for Stages 2, 3, and 4 with stage-specific terrain zones (~20-25% coverage)
-  function buildThemedTemple(add, rooms, cfg) {
-    const z = (x, y, w, h) => ({ type: cfg.zoneType, x, y, w, h });
-    // Row 3 (South)
-    add(2, 3, {
-      name: cfg.names[0], carpet: 'v', doors: { n: 'open', w: 'open', e: 'iron' },
-      shrine: { x: 120, y: 158, id: 'shrine1', label: cfg.shrineNames[0] },
-      zones: [z(24, 290, 62, 64), z(154, 290, 62, 64)],
+  // ===== STAGE 2: 水没せし洗礼神殿 (Start SW 0,3 -> IronKey SE 4,3 -> West Wing -> SilverKey 2,0 -> Boss NE 4,0) =====
+  function buildStage2(add, rooms) {
+    const w = (x, y, ww, h) => ({ type: 'water', x, y, w: ww, h });
+    // Row 3 (South Canal — open from Start 0,3 to IronKey 4,3)
+    add(0, 3, {
+      name: '水没神殿・南西の水門', carpet: 'v', doors: { n: 'iron', e: 'open' },
+      shrine: { x: 120, y: 158, id: 'shrine1', label: '南西水門の祠' },
+      zones: [w(26, 286, 62, 68), w(152, 286, 62, 68)],
       pillars: [{ x: 44, y: 92, w: 18, h: 18 }, { x: 178, y: 92, w: 18, h: 18 }]
     });
     add(1, 3, {
-      name: cfg.names[1], carpet: 'h', doors: { e: 'open', w: 'open', n: 'open' },
-      zones: [z(56, 152, 128, 76)],
+      name: '浸水せし南回廊', carpet: 'h', doors: { w: 'open', e: 'open' },
+      zones: [w(56, 152, 128, 80)],
       traps: [{ side: 'n', pos: 84, interval: 2.3, offset: 0.3 }, { side: 's', pos: 156, interval: 2.3, offset: 1.4 }],
       spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.8, activeDur: 0.95, offset: 0.6 }],
-      pillars: [{ x: 48, y: 108, w: 18, h: 18 }, { x: 174, y: 252, w: 18, h: 18 }],
       enemies: [{ kind: 'cultist', x: 84, y: 188 }, { kind: 'poisoner', x: 156, y: 204 }]
     });
-    add(0, 3, {
-      name: cfg.names[2], doors: { e: 'open', n: 'open' },
-      zones: [z(28, 120, 90, 140)],
-      pillars: [{ x: 146, y: 132, w: 18, h: 18 }, { x: 146, y: 244, w: 18, h: 18 }],
-      enemies: [{ kind: 'crawler', x: 96, y: 164 }, { kind: 'crawler', x: 134, y: 252 }, { kind: 'cultist', x: 76, y: 256 }]
+    add(2, 3, {
+      name: '南の水門橋', carpet: 'cross', doors: { w: 'open', n: 'open', e: 'open' },
+      zones: [w(26, 134, 62, 116), w(152, 134, 62, 116)],
+      pillars: [{ x: 46, y: 104, w: 18, h: 18 }, { x: 176, y: 266, w: 18, h: 18 }],
+      enemies: [{ kind: 'crawler', x: 96, y: 164 }, { kind: 'cultist', x: 144, y: 232 }]
     });
     add(3, 3, {
-      name: cfg.names[3], carpet: 'h', doors: { w: 'iron', e: 'open', n: 'open' },
-      zones: [z(66, 130, 108, 120)],
+      name: '溺者の納骨池', doors: { w: 'open', n: 'open', e: 'open' },
+      zones: [w(64, 130, 112, 124)],
       pillars: [{ x: 46, y: 112, w: 18, h: 18 }, { x: 176, y: 112, w: 18, h: 18 }, { x: 46, y: 256, w: 18, h: 18 }, { x: 176, y: 256, w: 18, h: 18 }],
-      enemies: [{ kind: 'acolyte', x: 120, y: 144 }, { kind: 'cultist', x: 156, y: 232 }]
+      enemies: [{ kind: 'acolyte', x: 120, y: 144 }, { kind: 'poisoner', x: 154, y: 234 }]
     });
     add(4, 3, {
-      name: cfg.names[4], doors: { w: 'open', n: 'open' },
-      zones: [z(44, 150, 152, 86)],
-      sw: { x: 120, y: 312, id: 'sw1', label: cfg.swLabels[0] },
-      enemies: [{ kind: 'poisoner', x: 86, y: 196 }, { kind: 'acolyte', x: 154, y: 254 }]
-    });
-
-    // Row 2 (Mid-Lower)
-    add(0, 2, {
-      name: cfg.names[5], carpet: 'v', doors: { s: 'open', n: 'open' },
-      zones: [z(30, 144, 180, 96)],
+      name: '南東の水没礼拝所', carpet: 'v', doors: { w: 'open', n: 'open' },
+      zones: [w(30, 144, 180, 96)],
       pillars: [{ x: 44, y: 116, w: 18, h: 18 }, { x: 178, y: 116, w: 18, h: 18 }, { x: 44, y: 256, w: 18, h: 18 }, { x: 178, y: 256, w: 18, h: 18 }],
       item: { x: 120, y: 190, id: 'ironKey', type: 'ironKey' },
       enemies: [{ kind: 'acolyte', x: 86, y: 162 }, { kind: 'poisoner', x: 154, y: 224 }, { kind: 'crawler', x: 120, y: 126 }]
     });
+
+    // Row 2 (Mid-Lower: West Wing 0,2 & 1,2 gated behind Iron Door; Center/East 2,2..4,2 open)
+    add(0, 2, {
+      name: '西水門の前室', carpet: 'v', doors: { s: 'iron', n: 'open', e: 'open' },
+      zones: [w(48, 140, 144, 100)],
+      traps: [{ side: 'e', pos: 192, interval: 2.2, offset: 0.4 }],
+      enemies: [{ kind: 'cultist', x: 120, y: 150 }, { kind: 'crawler', x: 120, y: 238 }]
+    });
     add(1, 2, {
-      name: cfg.names[6], doors: { s: 'open', e: 'open', n: 'open' },
-      zones: [z(36, 98, 72, 184)],
-      pillars: [{ x: 120, y: 132, w: 18, h: 18 }, { x: 120, y: 238, w: 18, h: 18 }],
-      enemies: [{ kind: 'cultist', x: 76, y: 188 }, { kind: 'crawler', x: 168, y: 190 }]
+      name: '湿りし西身廊', doors: { w: 'open', n: 'open' },
+      zones: [w(36, 110, 72, 164)],
+      lore: {
+        x: 120, y: 316, title: '水に滲んだ手記',
+        text: '「洗礼堂の聖水まで、双尾の怪物どもに濁されてしまった。\n　水場は足が重く、水底から迫る波紋に気づいたときにはもう遅かった……。\n　北西と中央の水門を二つ開けば、銀鍵の宝室へ辿り着けるはずだったのに。\n　ポニーテールの女神さま、どうか私たちをお救いください……。」'
+      },
+      pillars: [{ x: 136, y: 136, w: 18, h: 18 }, { x: 136, y: 240, w: 18, h: 18 }],
+      enemies: [{ kind: 'acolyte', x: 86, y: 186 }, { kind: 'poisoner', x: 164, y: 192 }]
     });
     add(2, 2, {
-      name: cfg.names[7], carpet: 'v', doors: { s: 'open', w: 'open', n: 'short' },
-      zones: [z(26, 134, 62, 116), z(152, 134, 62, 116)],
-      lore: { x: 120, y: 318, title: cfg.letter.title, text: cfg.letter.text },
-      pillars: [{ x: 46, y: 104, w: 18, h: 18 }, { x: 176, y: 104, w: 18, h: 18 }, { x: 46, y: 266, w: 18, h: 18 }, { x: 176, y: 266, w: 18, h: 18 }],
-      enemies: [{ kind: 'cultist', x: 120, y: 146 }, { kind: 'acolyte', x: 120, y: 232 }]
+      name: '水没の中央洗礼堂・祠', carpet: 'cross', doors: { s: 'open', n: 'open', e: 'open' },
+      shrine: { x: 120, y: 170, id: 'shrine2', label: '中央聖池の祠' },
+      zones: [w(26, 260, 74, 80), w(140, 260, 74, 80)],
+      pillars: [{ x: 44, y: 98, w: 18, h: 18 }, { x: 178, y: 98, w: 18, h: 18 }]
     });
     add(3, 2, {
-      name: cfg.names[8], carpet: 'v', doors: { s: 'open', e: 'open', n: 'open' },
-      zones: [z(52, 150, 136, 84)],
-      traps: [{ side: 'w', pos: 130, interval: 2.1, offset: 0.2 }, { side: 'w', pos: 256, interval: 2.1, offset: 1.2 }],
+      name: '濁流の東回廊', carpet: 'v', doors: { w: 'open', s: 'open', e: 'open', n: 'open' },
+      zones: [w(52, 150, 136, 84)],
       spikes: [
         { x: 102, y: 122, w: 36, h: 36, interval: 2.7, activeDur: 0.95, offset: 0.0 },
         { x: 102, y: 226, w: 36, h: 36, interval: 2.7, activeDur: 0.95, offset: 1.35 }
       ],
-      pillars: [{ x: 52, y: 108, w: 18, h: 18 }, { x: 170, y: 252, w: 18, h: 18 }],
       enemies: [{ kind: 'cultist', x: 120, y: 192 }, { kind: 'poisoner', x: 120, y: 120 }]
     });
     add(4, 2, {
-      name: cfg.names[9], doors: { s: 'open', w: 'open', n: 'open' },
-      zones: [z(42, 124, 156, 132)],
+      name: '涙壺の懺悔池', doors: { w: 'open', s: 'open', n: 'short' },
+      zones: [w(42, 124, 156, 132)],
       traps: [{ side: 'e', pos: 192, interval: 2.2, offset: 0.5 }],
       enemies: [{ kind: 'acolyte', x: 86, y: 186 }, { kind: 'acolyte', x: 154, y: 186 }]
     });
 
     // Row 1 (Mid-Upper)
     add(0, 1, {
-      name: cfg.names[10], carpet: 'v', doors: { s: 'open', e: 'open', n: 'open' },
-      shrine: { x: 120, y: 176, id: 'shrine2', label: cfg.shrineNames[1] },
-      zones: [z(26, 260, 74, 80), z(140, 260, 74, 80)],
-      pillars: [{ x: 44, y: 100, w: 18, h: 18 }, { x: 178, y: 100, w: 18, h: 18 }]
-    });
-    add(1, 1, {
-      name: cfg.names[11], carpet: 'h', doors: { w: 'open', s: 'open', e: 'open' },
-      zones: [z(54, 136, 132, 112)],
-      traps: [{ side: 'n', pos: 120, interval: 2.0, offset: 0.4 }],
+      name: '西翼の沈める回廊', carpet: 'v', doors: { s: 'open', n: 'open', e: 'open' },
+      zones: [w(54, 136, 132, 112)],
       spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.6, activeDur: 0.95, offset: 0.8 }],
-      pillars: [{ x: 74, y: 104, w: 18, h: 18 }, { x: 148, y: 262, w: 18, h: 18 }],
       enemies: [{ kind: 'crawler', x: 120, y: 154 }, { kind: 'poisoner', x: 120, y: 236 }]
     });
+    add(1, 1, {
+      name: '水底の聖歌隊席', doors: { w: 'open', s: 'open', n: 'open' },
+      zones: [w(38, 152, 164, 96)],
+      pews: [{ x: 46, y: 116, w: 148, h: 14 }, { x: 46, y: 256, w: 148, h: 14 }],
+      enemies: [{ kind: 'acolyte', x: 88, y: 188 }, { kind: 'cultist', x: 152, y: 188 }]
+    });
     add(2, 1, {
-      name: cfg.names[12], carpet: 'cross', doors: { w: 'open', e: 'open', s: 'short', n: 'silver' },
-      shrine: { x: 120, y: 162, id: 'shrine3', label: cfg.shrineNames[2] },
-      sw: { x: 120, y: 320, id: 'shortcut', label: '中央ショートカット' },
-      pillars: [{ x: 42, y: 88, w: 18, h: 18 }, { x: 180, y: 88, w: 18, h: 18 }, { x: 42, y: 274, w: 18, h: 18 }, { x: 180, y: 274, w: 18, h: 18 }]
+      name: '中央の水門広間', carpet: 'h', doors: { s: 'open', e: 'open' },
+      zones: [w(44, 148, 152, 88)],
+      sw: { x: 120, y: 108, id: 'sw2', label: '水門スイッチ②' },
+      pillars: [{ x: 52, y: 112, w: 18, h: 18 }, { x: 170, y: 252, w: 18, h: 18 }],
+      enemies: [{ kind: 'poisoner', x: 86, y: 196 }, { kind: 'acolyte', x: 154, y: 244 }]
     });
     add(3, 1, {
-      name: cfg.names[13], carpet: 'cross', doors: { w: 'open', s: 'open', e: 'open', n: 'switch' },
-      zones: [z(56, 134, 128, 116)],
-      pillars: [{ x: 48, y: 106, w: 18, h: 18 }, { x: 174, y: 106, w: 18, h: 18 }, { x: 48, y: 260, w: 18, h: 18 }, { x: 174, y: 260, w: 18, h: 18 }],
+      name: '東の水門渡り廊下', carpet: 'cross', doors: { w: 'open', s: 'open', n: 'open', e: 'open' },
+      zones: [w(56, 134, 128, 116)],
+      traps: [{ side: 'n', pos: 120, interval: 2.1, offset: 0.5 }],
       enemies: [{ kind: 'cultist', x: 94, y: 188 }, { kind: 'acolyte', x: 152, y: 188 }, { kind: 'crawler', x: 120, y: 244 }]
     });
     add(4, 1, {
-      name: cfg.names[14], doors: { s: 'open', w: 'open', n: 'open' },
-      zones: [z(38, 152, 164, 96)],
-      sw: { x: 176, y: 292, id: 'sw2', label: cfg.swLabels[1] },
-      traps: [{ side: 'e', pos: 196, interval: 2.1, offset: 0.7 }],
-      enemies: [{ kind: 'poisoner', x: 96, y: 196 }, { kind: 'acolyte', x: 146, y: 242 }]
+      name: '至聖池前・深淵の祠', carpet: 'cross', doors: { w: 'open', s: 'short', n: 'silver' },
+      shrine: { x: 120, y: 162, id: 'shrine3', label: '深淵前の祠' },
+      sw: { x: 120, y: 320, id: 'shortcut', label: '東翼ショートカット' },
+      pillars: [{ x: 42, y: 88, w: 18, h: 18 }, { x: 180, y: 88, w: 18, h: 18 }, { x: 42, y: 274, w: 18, h: 18 }, { x: 180, y: 274, w: 18, h: 18 }]
     });
 
-    // Row 0 (North: Vaults & BOSS SANCTUARY)
+    // Row 0 (North: sw1 at 0,0, SilverKey vault at 2,0, Boss at NE 4,0)
     add(0, 0, {
-      name: cfg.names[15], carpet: 'v', doors: { s: 'open', e: 'open' },
-      zones: [z(48, 156, 144, 108)],
-      item: { x: 120, y: 108, id: 'cache1', type: 'shards', amount: cfg.cacheAmt },
-      enemies: [{ kind: 'acolyte', x: 84, y: 184 }, { kind: 'acolyte', x: 156, y: 184 }, { kind: 'poisoner', x: 120, y: 252 }]
+      name: '北西の貯水槽', carpet: 'v', doors: { s: 'open', e: 'open' },
+      zones: [w(40, 124, 160, 136)],
+      sw: { x: 120, y: 102, id: 'sw1', label: '水門スイッチ①' },
+      enemies: [{ kind: 'acolyte', x: 86, y: 184 }, { kind: 'acolyte', x: 154, y: 184 }, { kind: 'cultist', x: 120, y: 248 }]
     });
     add(1, 0, {
-      name: cfg.names[16], doors: { w: 'open' },
-      zones: [z(36, 120, 168, 144)],
-      pillars: [{ x: 104, y: 164, w: 32, h: 32 }],
-      item: { x: 176, y: 104, id: 'cache2', type: 'shards', amount: Math.round(cfg.cacheAmt * 0.7) },
-      enemies: [{ kind: 'cultist', x: 78, y: 122 }, { kind: 'crawler', x: 150, y: 256 }]
+      name: '北西の髪束水壇', doors: { w: 'open', s: 'open', e: 'switch' },
+      zones: [w(36, 120, 168, 144)],
+      item: { x: 120, y: 98, id: 'cache1', type: 'shards', amount: 90 },
+      enemies: [{ kind: 'cultist', x: 84, y: 170 }, { kind: 'crawler', x: 156, y: 248 }]
     });
     add(2, 0, {
-      name: cfg.names[17], carpet: 'boss', isBossRoom: true, doors: { s: 'silver' },
-      zones: cfg.bossZones,
+      name: '封印されし聖水宝室', carpet: 'v', doors: { w: 'switch' },
+      zones: [w(46, 144, 148, 108)],
+      pillars: [{ x: 46, y: 116, w: 18, h: 18 }, { x: 176, y: 116, w: 18, h: 18 }],
+      item: { x: 120, y: 106, id: 'silverKey', type: 'silverKey' },
+      enemies: [{ kind: 'acolyte', x: 120, y: 184 }, { kind: 'poisoner', x: 120, y: 248 }]
+    });
+    add(3, 0, {
+      name: '北東の水没塔', doors: { s: 'open' },
+      zones: [w(44, 132, 152, 124)],
+      item: { x: 120, y: 92, id: 'cache2', type: 'shards', amount: 65 },
+      enemies: [{ kind: 'crawler', x: 86, y: 228 }, { kind: 'crawler', x: 154, y: 228 }]
+    });
+    add(4, 0, {
+      name: '水没神殿・深淵の至聖池', carpet: 'boss', isBossRoom: true, doors: { s: 'silver' },
+      zones: [w(24, 124, 72, 144), w(144, 124, 72, 144)],
       pillars: [{ x: 40, y: 92, w: 18, h: 18 }, { x: 182, y: 92, w: 18, h: 18 }, { x: 40, y: 266, w: 18, h: 18 }, { x: 182, y: 266, w: 18, h: 18 }],
       enemies: [{ kind: 'boss', x: 120, y: 116 }]
     });
+    return rooms;
+  }
+
+  // ===== STAGE 3: 風化の砂漠神殿 (Start West 0,2 -> IronKey South 2,3 -> Diagonal Switches 0,0 & 4,3 -> SilverKey 3,0 -> Boss East 4,1) =====
+  function buildStage3(add, rooms) {
+    const s = (x, y, ww, h) => ({ type: 'sand', x, y, w: ww, h });
+    // West Wing (open from Start 0,2)
+    add(0, 2, {
+      name: '砂漠神殿・西の風化門', carpet: 'h', doors: { n: 'open', s: 'open', e: 'iron' },
+      shrine: { x: 120, y: 158, id: 'shrine1', label: '西砂門の祠' },
+      zones: [s(26, 286, 62, 68), s(152, 286, 62, 68)],
+      pillars: [{ x: 44, y: 92, w: 18, h: 18 }, { x: 178, y: 92, w: 18, h: 18 }]
+    });
+    add(0, 3, {
+      name: '南西の砂葬室', doors: { n: 'open', e: 'open' },
+      zones: [s(36, 130, 168, 120)],
+      pillars: [{ x: 56, y: 112, w: 18, h: 18 }, { x: 166, y: 256, w: 18, h: 18 }],
+      enemies: [{ kind: 'crawler', x: 96, y: 176 }, { kind: 'cultist', x: 152, y: 224 }]
+    });
+    add(1, 3, {
+      name: '流砂の南回廊', carpet: 'h', doors: { w: 'open', e: 'open' },
+      zones: [s(56, 152, 128, 80)],
+      traps: [{ side: 'n', pos: 84, interval: 2.2, offset: 0.2 }, { side: 's', pos: 156, interval: 2.2, offset: 1.3 }],
+      spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.7, activeDur: 0.95, offset: 0.5 }],
+      enemies: [{ kind: 'poisoner', x: 84, y: 188 }, { kind: 'cultist', x: 156, y: 204 }]
+    });
+    add(2, 3, {
+      name: '埋没せし鉄鍵の祭壇', carpet: 'v', doors: { w: 'open' },
+      zones: [s(30, 144, 180, 96)],
+      pillars: [{ x: 44, y: 116, w: 18, h: 18 }, { x: 178, y: 116, w: 18, h: 18 }, { x: 44, y: 256, w: 18, h: 18 }, { x: 178, y: 256, w: 18, h: 18 }],
+      item: { x: 120, y: 190, id: 'ironKey', type: 'ironKey' },
+      enemies: [{ kind: 'acolyte', x: 86, y: 162 }, { kind: 'poisoner', x: 154, y: 224 }, { kind: 'crawler', x: 120, y: 126 }]
+    });
+    add(0, 1, {
+      name: '北西の砂塵廊', carpet: 'v', doors: { s: 'open', n: 'open' },
+      zones: [s(50, 136, 140, 112)],
+      traps: [{ side: 'e', pos: 192, interval: 2.1, offset: 0.5 }],
+      enemies: [{ kind: 'cultist', x: 120, y: 148 }, { kind: 'crawler', x: 120, y: 242 }]
+    });
+    add(0, 0, {
+      name: '北西の砂時計塔', carpet: 'v', doors: { s: 'open', e: 'open' },
+      zones: [s(40, 132, 160, 128)],
+      sw: { x: 120, y: 102, id: 'sw1', label: '砂時計スイッチ①' },
+      enemies: [{ kind: 'acolyte', x: 86, y: 184 }, { kind: 'poisoner', x: 154, y: 220 }]
+    });
+    add(1, 0, {
+      name: '風化の北回廊', doors: { w: 'open', e: 'open' },
+      zones: [s(48, 140, 144, 108)],
+      spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.6, activeDur: 0.95, offset: 0.4 }],
+      item: { x: 120, y: 98, id: 'cache1', type: 'shards', amount: 130 },
+      enemies: [{ kind: 'cultist', x: 78, y: 162 }, { kind: 'crawler', x: 162, y: 236 }]
+    });
+    add(2, 0, {
+      name: '乾渇の礼拝所', doors: { w: 'open' },
+      zones: [s(36, 124, 168, 128)],
+      lore: {
+        x: 120, y: 312, title: '砂に埋もれた走り書き',
+        text: '「砂漠の神殿までツインテール教に堕ちた。砂の糸に絡め取られ、引きずり込まれる悲鳴が夜ごと響く……。\n　北西と南東、二つの砂時計を反転させた先にある銀鍵に、とうとう届かなかった。\n　だが祠の女神像だけは、今もかすかに温もりを保っている。祈りはまだ消えていないはずだ……。」'
+      },
+      enemies: [{ kind: 'acolyte', x: 88, y: 184 }, { kind: 'acolyte', x: 152, y: 184 }]
+    });
+
+    // Iron-Gated Central & East Wing (entered via 0,2 <-iron-> 1,2)
+    add(1, 2, {
+      name: '中央砂廊・西門', carpet: 'h', doors: { w: 'iron', n: 'open', e: 'open' },
+      zones: [s(56, 146, 128, 96)],
+      pillars: [{ x: 48, y: 110, w: 18, h: 18 }, { x: 174, y: 254, w: 18, h: 18 }],
+      enemies: [{ kind: 'cultist', x: 120, y: 152 }, { kind: 'poisoner', x: 120, y: 238 }]
+    });
+    add(1, 1, {
+      name: '砂嵐の中央広間・祠', carpet: 'v', doors: { s: 'open', e: 'open' },
+      shrine: { x: 120, y: 170, id: 'shrine2', label: '風化回廊の祠' },
+      zones: [s(26, 260, 74, 80), s(140, 260, 74, 80)],
+      pillars: [{ x: 44, y: 98, w: 18, h: 18 }, { x: 178, y: 98, w: 18, h: 18 }]
+    });
+    add(2, 2, {
+      name: '風化せし中央砂廊', carpet: 'cross', doors: { w: 'open', n: 'open', e: 'open' },
+      zones: [s(46, 140, 148, 108)],
+      spikes: [
+        { x: 102, y: 122, w: 36, h: 36, interval: 2.6, activeDur: 0.95, offset: 0.0 },
+        { x: 102, y: 226, w: 36, h: 36, interval: 2.6, activeDur: 0.95, offset: 1.3 }
+      ],
+      enemies: [{ kind: 'cultist', x: 84, y: 188 }, { kind: 'acolyte', x: 156, y: 188 }]
+    });
+    add(2, 1, {
+      name: '砂織の渡り廊下', carpet: 'h', doors: { w: 'open', s: 'open', e: 'open' },
+      zones: [s(54, 136, 132, 112)],
+      traps: [{ side: 'n', pos: 120, interval: 2.0, offset: 0.4 }],
+      enemies: [{ kind: 'crawler', x: 120, y: 154 }, { kind: 'poisoner', x: 120, y: 236 }]
+    });
+    add(3, 2, {
+      name: '東砂翼の回廊', carpet: 'cross', doors: { w: 'open', s: 'open', n: 'short', e: 'open' },
+      zones: [s(52, 150, 136, 84)],
+      traps: [{ side: 'w', pos: 130, interval: 2.1, offset: 0.2 }, { side: 'w', pos: 256, interval: 2.1, offset: 1.2 }],
+      enemies: [{ kind: 'cultist', x: 96, y: 188 }, { kind: 'acolyte', x: 152, y: 188 }, { kind: 'crawler', x: 120, y: 244 }]
+    });
+    add(3, 3, {
+      name: '苦行の砂懺悔室', doors: { n: 'open', e: 'open' },
+      zones: [s(44, 144, 152, 96)],
+      pews: [{ x: 46, y: 118, w: 148, h: 14 }, { x: 46, y: 256, w: 148, h: 14 }],
+      enemies: [{ kind: 'poisoner', x: 88, y: 192 }, { kind: 'cultist', x: 152, y: 192 }]
+    });
+    add(4, 3, {
+      name: '南東の砂時計塔', doors: { w: 'open', n: 'open' },
+      zones: [s(40, 144, 160, 100)],
+      sw: { x: 120, y: 312, id: 'sw2', label: '砂時計スイッチ②' },
+      enemies: [{ kind: 'acolyte', x: 86, y: 186 }, { kind: 'poisoner', x: 154, y: 244 }]
+    });
+    add(4, 2, {
+      name: '東端の風化鐘室', doors: { s: 'open', w: 'open' },
+      zones: [s(42, 128, 156, 124)],
+      item: { x: 120, y: 102, id: 'cache2', type: 'shards', amount: 95 },
+      enemies: [{ kind: 'crawler', x: 86, y: 214 }, { kind: 'crawler', x: 154, y: 214 }]
+    });
+    add(3, 1, {
+      name: '至聖砂前・砂時計の祠', carpet: 'cross', doors: { w: 'open', s: 'short', n: 'switch', e: 'silver' },
+      shrine: { x: 120, y: 162, id: 'shrine3', label: '砂時計の祠' },
+      sw: { x: 120, y: 320, id: 'shortcut', label: '東砂翼ショートカット' },
+      pillars: [{ x: 42, y: 88, w: 18, h: 18 }, { x: 180, y: 88, w: 18, h: 18 }, { x: 42, y: 274, w: 18, h: 18 }, { x: 180, y: 274, w: 18, h: 18 }]
+    });
     add(3, 0, {
-      name: cfg.names[18], carpet: 'v', doors: { s: 'switch', e: 'open' },
-      zones: [z(46, 144, 148, 108)],
+      name: '封印されし黄金灰宝室', carpet: 'v', doors: { s: 'switch', e: 'open' },
+      zones: [s(46, 144, 148, 108)],
       pillars: [{ x: 46, y: 116, w: 18, h: 18 }, { x: 176, y: 116, w: 18, h: 18 }],
       item: { x: 120, y: 106, id: 'silverKey', type: 'silverKey' },
       enemies: [{ kind: 'acolyte', x: 120, y: 184 }, { kind: 'poisoner', x: 120, y: 248 }]
     });
     add(4, 0, {
-      name: cfg.names[19], doors: { s: 'open', w: 'open' },
-      zones: [z(44, 132, 152, 124)],
-      item: { x: 120, y: 92, id: 'cache3', type: 'shards', amount: Math.round(cfg.cacheAmt * 0.6) },
-      enemies: [{ kind: 'crawler', x: 86, y: 228 }, { kind: 'crawler', x: 154, y: 228 }]
+      name: '北東の黄金灰宝庫', doors: { w: 'open' },
+      zones: [s(44, 132, 152, 124)],
+      item: { x: 120, y: 92, id: 'cache3', type: 'shards', amount: 110 },
+      enemies: [{ kind: 'acolyte', x: 86, y: 220 }, { kind: 'cultist', x: 154, y: 220 }]
+    });
+    add(4, 1, {
+      name: '砂漠神殿・砂織の至聖所', carpet: 'boss', isBossRoom: true, doors: { w: 'silver' },
+      zones: [s(28, 120, 184, 68), s(28, 214, 184, 68)],
+      pillars: [{ x: 40, y: 92, w: 18, h: 18 }, { x: 182, y: 92, w: 18, h: 18 }, { x: 40, y: 266, w: 18, h: 18 }, { x: 182, y: 266, w: 18, h: 18 }],
+      enemies: [{ kind: 'boss', x: 120, y: 116 }]
     });
     return rooms;
   }
 
-  // ===== STAGE 2: 水没せし洗礼神殿 =====
-  function buildStage2(add, rooms) {
-    return buildThemedTemple(add, rooms, {
-      zoneType: 'water',
-      cacheAmt: 90,
-      shrineNames: ['洗礼堂の祠', '沈んだ回廊の祠', '深淵前の祠'],
-      swLabels: ['水門スイッチ①', '水門スイッチ②'],
-      bossZones: [
-        { type: 'water', x: 24, y: 124, w: 72, h: 144 },
-        { type: 'water', x: 144, y: 124, w: 72, h: 144 }
-      ],
-      names: [
-        '水没神殿・洗礼堂入口', '浸水せし南回廊', '溺者の納骨池', '東水門の前室', '涙壺の懺悔池',
-        '沈んだ地下洗礼所', '湿りし西身廊', '水没せし中央聖池', '濁流の東回廊', '水底の聖歌隊席',
-        '西翼・沈んだ回廊の祠', '水門への渡り橋', '至聖池前・深淵前の祠', '東の水門回廊', '北東の湛水室',
-        '西の髪束水壇', '北西の貯水槽', '水没神殿・深淵の至聖池', '封印されし聖水宝室', '北東の水没塔'
-      ],
-      letter: {
-        title: '水に滲んだ手記',
-        text: '「洗礼堂の聖水まで、双尾の怪物どもに濁されてしまった。\n　水場は足が重く、水底から迫る波紋に気づいたときにはもう遅かった……。\n　東翼の水門を二つ開けば、銀鍵の宝室へ辿り着けるはずだったのに。\n　ポニーテールの女神さま、どうか私たちをお救いください……。」'
-      }
-    });
-  }
-
-  // ===== STAGE 3: 風化の砂漠神殿 =====
-  function buildStage3(add, rooms) {
-    return buildThemedTemple(add, rooms, {
-      zoneType: 'sand',
-      cacheAmt: 130,
-      shrineNames: ['砂門の祠', '風化回廊の祠', '砂時計の祠'],
-      swLabels: ['砂時計スイッチ①', '砂時計スイッチ②'],
-      bossZones: [
-        { type: 'sand', x: 28, y: 120, w: 184, h: 68 },
-        { type: 'sand', x: 28, y: 214, w: 184, h: 68 }
-      ],
-      names: [
-        '砂漠神殿・風化の砂門', '埋もれた南回廊', '乾渇の白骨室', '東砂翼の玄関', '苦行の砂懺悔室',
-        '西の砂葬礼拝所', '砂塵の西身廊', '風化せし中央砂廊', '流砂の東回廊', '乾いた聖歌隊席',
-        '西翼・風化回廊の祠', '砂嵐の渡り廊下', '至聖砂前・砂時計の祠', '東の砂時計回廊', '北東の砂祈祷室',
-        '西の黄金灰祭壇', '北西の埋没鐘室', '砂漠神殿・砂織の至聖所', '封印されし黄金灰宝室', '北東の風化塔'
-      ],
-      letter: {
-        title: '砂に埋もれた走り書き',
-        text: '「砂漠の神殿までツインテール教に堕ちた。砂の糸に絡め取られ、引きずり込まれる悲鳴が夜ごと響く……。\n　二つの砂時計を反転させた先にあるという銀鍵に、とうとう届かなかった。\n　だが祠の女神像だけは、今もかすかに温もりを保っている。祈りはまだ消えていないはずだ……。」'
-      }
-    });
-  }
-
-  // ===== STAGE 4: 凍てつく贖罪の雪神殿 =====
+  // ===== STAGE 4: 凍てつく贖罪の雪神殿 (Start SE 4,3 -> East Spiral IronKey NE 4,0 -> SW Switches 0,3 & 2,1 -> SilverKey 2,0 -> Boss NW 0,0) =====
   function buildStage4(add, rooms) {
-    return buildThemedTemple(add, rooms, {
-      zoneType: 'ice',
-      cacheAmt: 180,
-      shrineNames: ['雪門の祠', '氷柱回廊の祠', '贖罪前の祠'],
-      swLabels: ['解氷の燭台①', '解氷の燭台②'],
-      bossZones: [{ type: 'ice', x: 26, y: 72, w: 188, h: 240 }],
-      names: [
-        '雪神殿・凍てつく雪門', '氷結の南回廊', '凍土の納骨堂', '東氷翼の玄関', '白霜の懺悔室',
-        '西の氷棺礼拝所', '吹雪の西身廊', '鏡氷の中央大聖堂', '滑氷の東回廊', '凍れる聖歌隊席',
-        '西翼・氷柱回廊の祠', '氷橋の渡り廊下', '最終聖域前・贖罪の祠', '東の解氷回廊', '北東の雪祈祷室',
-        '西の白銀髪束祭壇', '北西の氷鐘室', '雪神殿・白銀教皇の玉座', '解氷せし白銀宝室', '北東の凍塔'
-      ],
-      letter: {
-        title: '凍てついた最後の手記',
-        text: '「これが最後の神殿……玉座の双尾教皇を倒せば、このおぞましい呪いも終わるはずだった。\n　氷床を滑る勢いのまま斬り込めば届くはずなのに、もう指が動かない……。\n　だが、ポニーテールの女神の厳格な規律に我々は耐えられなかったのだ。\n　愚かだった……反省している。許してくれ、女神よ……！」'
-      }
+    const ic = (x, y, ww, h) => ({ type: 'ice', x, y, w: ww, h });
+    // East Spiral (open from Start SE 4,3 up to IronKey NE 4,0)
+    add(4, 3, {
+      name: '雪神殿・南東の雪門', carpet: 'v', doors: { n: 'open', w: 'iron' },
+      shrine: { x: 120, y: 158, id: 'shrine1', label: '雪門の祠' },
+      zones: [ic(26, 286, 62, 68), ic(152, 286, 62, 68)],
+      pillars: [{ x: 44, y: 92, w: 18, h: 18 }, { x: 178, y: 92, w: 18, h: 18 }]
     });
+    add(4, 2, {
+      name: '東氷翼の回廊', carpet: 'v', doors: { s: 'open', n: 'open', w: 'open' },
+      zones: [ic(48, 140, 144, 108)],
+      traps: [{ side: 'e', pos: 192, interval: 2.0, offset: 0.3 }],
+      spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.6, activeDur: 0.95, offset: 0.6 }],
+      enemies: [{ kind: 'cultist', x: 86, y: 188 }, { kind: 'poisoner', x: 154, y: 214 }]
+    });
+    add(3, 2, {
+      name: '氷結の東身廊', doors: { e: 'open', n: 'open' },
+      zones: [ic(42, 126, 156, 132)],
+      pillars: [{ x: 64, y: 132, w: 18, h: 18 }, { x: 158, y: 242, w: 18, h: 18 }],
+      enemies: [{ kind: 'acolyte', x: 90, y: 184 }, { kind: 'crawler', x: 152, y: 192 }]
+    });
+    add(4, 1, {
+      name: '吹雪の東渡り廊下', carpet: 'v', doors: { s: 'open', n: 'open', w: 'open' },
+      zones: [ic(52, 134, 136, 116)],
+      traps: [{ side: 'n', pos: 120, interval: 1.9, offset: 0.5 }],
+      enemies: [{ kind: 'crawler', x: 120, y: 152 }, { kind: 'poisoner', x: 120, y: 238 }]
+    });
+    add(3, 1, {
+      name: '鏡氷の中央聖堂・祠', carpet: 'v', doors: { e: 'open', s: 'open', n: 'open' },
+      shrine: { x: 120, y: 170, id: 'shrine2', label: '氷柱回廊の祠' },
+      zones: [ic(26, 260, 74, 80), ic(140, 260, 74, 80)],
+      pillars: [{ x: 44, y: 98, w: 18, h: 18 }, { x: 178, y: 98, w: 18, h: 18 }]
+    });
+    add(4, 0, {
+      name: '北東の凍塔', carpet: 'v', doors: { s: 'open', w: 'open' },
+      zones: [ic(30, 144, 180, 96)],
+      pillars: [{ x: 44, y: 116, w: 18, h: 18 }, { x: 178, y: 116, w: 18, h: 18 }, { x: 44, y: 256, w: 18, h: 18 }, { x: 178, y: 256, w: 18, h: 18 }],
+      item: { x: 120, y: 190, id: 'ironKey', type: 'ironKey' },
+      enemies: [{ kind: 'acolyte', x: 86, y: 162 }, { kind: 'poisoner', x: 154, y: 224 }, { kind: 'crawler', x: 120, y: 126 }]
+    });
+    add(3, 0, {
+      name: '北東の氷鐘室', doors: { e: 'open', s: 'open' },
+      zones: [ic(40, 128, 160, 128)],
+      item: { x: 120, y: 98, id: 'cache1', type: 'shards', amount: 180 },
+      enemies: [{ kind: 'cultist', x: 84, y: 180 }, { kind: 'acolyte', x: 156, y: 228 }]
+    });
+
+    // Iron-Gated South & West Spiral (entered via 4,3 <-iron-> 3,3)
+    add(3, 3, {
+      name: '南の滑氷回廊', carpet: 'h', doors: { e: 'iron', w: 'open' },
+      zones: [ic(36, 140, 168, 108)],
+      traps: [{ side: 'n', pos: 84, interval: 2.0, offset: 0.2 }, { side: 's', pos: 156, interval: 2.0, offset: 1.2 }],
+      enemies: [{ kind: 'cultist', x: 96, y: 188 }, { kind: 'crawler', x: 152, y: 196 }]
+    });
+    add(2, 3, {
+      name: '凍土の納骨堂', carpet: 'cross', doors: { e: 'open', w: 'open', n: 'open' },
+      zones: [ic(26, 134, 62, 116), ic(152, 134, 62, 116)],
+      lore: {
+        x: 120, y: 318, title: '凍てついた最後の手記',
+        text: '「これが最後の神殿……玉座の双尾教皇を倒せば、このおぞましい呪いも終わるはずだった。\n　氷床を滑る勢いのまま斬り込めば届くはずなのに、もう指が動かない……。\n　だが、ポニーテールの女神の厳格な規律に我々は耐えられなかったのだ。\n　愚かだった……反省している。許してくれ、女神よ……！」'
+      },
+      enemies: [{ kind: 'acolyte', x: 120, y: 146 }, { kind: 'poisoner', x: 120, y: 232 }]
+    });
+    add(1, 3, {
+      name: '白霜の南懺悔室', carpet: 'h', doors: { e: 'open', w: 'open' },
+      zones: [ic(46, 148, 148, 92)],
+      spikes: [{ x: 102, y: 174, w: 36, h: 36, interval: 2.5, activeDur: 0.95, offset: 0.4 }],
+      enemies: [{ kind: 'cultist', x: 86, y: 188 }, { kind: 'acolyte', x: 154, y: 188 }]
+    });
+    add(0, 3, {
+      name: '南西の解氷室', doors: { e: 'open', n: 'open' },
+      zones: [ic(44, 146, 152, 92)],
+      sw: { x: 120, y: 312, id: 'sw1', label: '解氷の燭台①' },
+      enemies: [{ kind: 'poisoner', x: 86, y: 196 }, { kind: 'acolyte', x: 154, y: 244 }]
+    });
+    add(2, 2, {
+      name: '中央の氷柱広間', carpet: 'v', doors: { s: 'open', w: 'open', n: 'open' },
+      zones: [ic(48, 140, 144, 108)],
+      spikes: [
+        { x: 102, y: 122, w: 36, h: 36, interval: 2.5, activeDur: 0.95, offset: 0.0 },
+        { x: 102, y: 226, w: 36, h: 36, interval: 2.5, activeDur: 0.95, offset: 1.25 }
+      ],
+      enemies: [{ kind: 'cultist', x: 84, y: 188 }, { kind: 'crawler', x: 156, y: 188 }, { kind: 'poisoner', x: 120, y: 148 }]
+    });
+    add(1, 2, {
+      name: '西の氷棺礼拝所', doors: { e: 'open', w: 'open', n: 'open' },
+      zones: [ic(40, 128, 160, 128)],
+      pillars: [{ x: 52, y: 110, w: 18, h: 18 }, { x: 170, y: 254, w: 18, h: 18 }],
+      enemies: [{ kind: 'acolyte', x: 90, y: 186 }, { kind: 'acolyte', x: 150, y: 186 }]
+    });
+    add(0, 2, {
+      name: '西氷翼の回廊', carpet: 'v', doors: { s: 'open', e: 'open', n: 'short' },
+      zones: [ic(52, 136, 136, 112)],
+      traps: [{ side: 'w', pos: 130, interval: 2.0, offset: 0.2 }, { side: 'w', pos: 256, interval: 2.0, offset: 1.1 }],
+      enemies: [{ kind: 'cultist', x: 120, y: 156 }, { kind: 'poisoner', x: 120, y: 236 }]
+    });
+    add(2, 1, {
+      name: '北中央の解氷回廊', carpet: 'cross', doors: { s: 'open', w: 'open', n: 'switch' },
+      zones: [ic(46, 140, 148, 108)],
+      sw: { x: 174, y: 192, id: 'sw2', label: '解氷の燭台②' },
+      enemies: [{ kind: 'acolyte', x: 90, y: 188 }, { kind: 'cultist', x: 148, y: 236 }]
+    });
+    add(1, 1, {
+      name: '西の氷橋', carpet: 'h', doors: { s: 'open', e: 'open', w: 'open' },
+      zones: [ic(54, 136, 132, 112)],
+      traps: [{ side: 'n', pos: 120, interval: 1.9, offset: 0.4 }],
+      enemies: [{ kind: 'crawler', x: 120, y: 154 }, { kind: 'poisoner', x: 120, y: 236 }]
+    });
+    add(0, 1, {
+      name: '最終聖域前・贖罪の祠', carpet: 'cross', doors: { e: 'open', s: 'short', n: 'silver' },
+      shrine: { x: 120, y: 162, id: 'shrine3', label: '贖罪前の祠' },
+      sw: { x: 120, y: 320, id: 'shortcut', label: '西氷翼ショートカット' },
+      pillars: [{ x: 42, y: 88, w: 18, h: 18 }, { x: 180, y: 88, w: 18, h: 18 }, { x: 42, y: 274, w: 18, h: 18 }, { x: 180, y: 274, w: 18, h: 18 }]
+    });
+
+    // Switch-Gated Silver Vault (2,0 & 1,0) and Silver-Gated Boss Throne (NW 0,0)
+    add(2, 0, {
+      name: '解氷せし白銀宝室', carpet: 'v', doors: { s: 'switch', w: 'open' },
+      zones: [ic(46, 144, 148, 108)],
+      pillars: [{ x: 46, y: 116, w: 18, h: 18 }, { x: 176, y: 116, w: 18, h: 18 }],
+      item: { x: 120, y: 106, id: 'silverKey', type: 'silverKey' },
+      enemies: [{ kind: 'acolyte', x: 120, y: 184 }, { kind: 'poisoner', x: 120, y: 248 }]
+    });
+    add(1, 0, {
+      name: '白銀の聖歌隊席', doors: { e: 'open' },
+      zones: [ic(44, 132, 152, 124)],
+      item: { x: 120, y: 92, id: 'cache2', type: 'shards', amount: 150 },
+      enemies: [{ kind: 'acolyte', x: 86, y: 224 }, { kind: 'crawler', x: 154, y: 224 }]
+    });
+    add(0, 0, {
+      name: '雪神殿・白銀教皇の玉座', carpet: 'boss', isBossRoom: true, doors: { s: 'silver' },
+      zones: [ic(26, 72, 188, 240)],
+      pillars: [{ x: 40, y: 92, w: 18, h: 18 }, { x: 182, y: 92, w: 18, h: 18 }, { x: 40, y: 266, w: 18, h: 18 }, { x: 182, y: 266, w: 18, h: 18 }],
+      enemies: [{ kind: 'boss', x: 120, y: 116 }]
+    });
+    return rooms;
   }
 
   // ===== ENDLESS MODE: ツインテール教団の地下隠れ家 (Random 20-room 5x4 labyrinth per floor, NO shrines!) =====
