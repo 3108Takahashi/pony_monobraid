@@ -253,17 +253,21 @@
   #lore-modal, #clear-modal, #ending-modal, #endless-over-modal {
     position: absolute; inset: 0; background: rgba(6, 4, 8, 0.88);
     display: none; align-items: center; justify-content: center; z-index: 32;
-    padding: 18px;
+    padding: 10px;
   }
   #lore-modal.open, #clear-modal.open, #ending-modal.open, #endless-over-modal.open { display: flex; }
   .lore-text {
-    font-size: 12px; color: #d8cfc4; line-height: 1.9; white-space: pre-line;
-    margin: 12px 0 16px; text-align: left; letter-spacing: 0.06em;
+    font-size: 11.5px; color: #d8cfc4; line-height: 1.75; white-space: pre-line;
+    margin: 8px 0 10px; text-align: left; letter-spacing: 0.05em;
+    flex: 1 1 auto; min-height: 48px; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    padding-right: 4px;
   }
   .clear-art-wrap {
-    width: 100%; aspect-ratio: 16 / 9; margin: 10px 0 12px;
+    width: 100%; aspect-ratio: 16 / 9; margin: 6px 0 8px;
     border: 1px solid #8a7352; background: #09070c; overflow: hidden;
     box-shadow: 0 4px 16px rgba(0,0,0,0.85);
+    flex-shrink: 0;
   }
   .clear-art-wrap img {
     width: 100%; height: 100%; object-fit: cover; display: block;
@@ -289,14 +293,18 @@
   }
   #modal.open { display: flex; }
   .m-card {
-    width: 88%; background: #100d13; border: 1px solid #7a664b; padding: 16px;
+    width: 90%; max-height: calc(100% - 10px);
+    display: flex; flex-direction: column;
+    background: #100d13; border: 1px solid #7a664b; padding: 14px;
     box-shadow: 0 0 32px #000;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
   }
   .m-title {
     text-align: center; font-size: 15px; color: #e8cf9b; letter-spacing: 0.18em;
-    border-bottom: 1px solid #30262e; padding-bottom: 8px; margin-bottom: 10px;
+    border-bottom: 1px solid #30262e; padding-bottom: 6px; margin-bottom: 8px;
+    flex-shrink: 0;
   }
-  .m-sub { text-align: center; font-size: 11.5px; color: #bfb3a4; margin-bottom: 12px; }
+  .m-sub { text-align: center; font-size: 11px; color: #bfb3a4; margin-bottom: 8px; flex-shrink: 0; }
   .m-btn {
     width: 100%; background: #19141e; border: 1px solid #4d3f47; color: #dfd4c7;
     padding: 8px 10px; margin-bottom: 7px; display: flex; justify-content: space-between;
@@ -408,14 +416,14 @@
       <div class="m-title" style="font-size:18px; color:#f2dfb0;">ポニーテールの女神の天罰</div>
       <div class="m-sub" style="color:#e6d09c;">四つの双尾が捧げられ、救いの光が降り注いだ</div>
       <div class="clear-art-wrap"><img id="end-art" src="assets/clear_stage4.jpg" alt="Ending Illustration"></div>
-      <div class="lore-text" style="font-size:11px; margin:8px 0 10px;">
+      <div class="lore-text" style="font-size:11px; margin:6px 0 8px; max-height:110px;">
         四つの神殿より断ち切られたおぞましき双尾が祭壇に捧げられた瞬間、厚い灰雲が裂け、ポニーテールの女神の聖なる天罰が降り注いだ。
 
         ツインテール教の呪いと異形たちは光に焼かれ、ついに滅び去った。
         崩れ落ちた聖堂の隙間に、幾百年ぶりかの柔らかな朝日が差し込む。
         シスターは静かに目を閉じ、救われた世界へ感謝の祈りを捧げた――。
       </div>
-      <div class="clear-stats">
+      <div class="clear-stats" style="flex-shrink:0; margin-bottom:8px;">
         <div class="c-stat"><small>最終レベル</small><b id="end-lv">Lv.1</b></div>
         <div class="c-stat"><small>総死亡回数</small><b id="end-deaths">0</b></div>
         <div class="c-stat" style="grid-column: 1 / -1;"><small>総クリア時間（開始〜Stage 4制覇）</small><b id="end-time" style="color:#f2dfb0;font-size:17px;letter-spacing:0.12em;">00:00:00</b></div>
