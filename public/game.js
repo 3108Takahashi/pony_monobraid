@@ -29,6 +29,8 @@
     stage: 1,
     offeredCount: 0,
     deaths: 0,
+    playSeconds: 0,
+    clearTimeSeconds: null,
     graceClaimedStages: {}, // { stage1: true, stage2: true, ... }
     stages: {
       1: createEmptyStageProgress(),
@@ -122,6 +124,8 @@
         world.stage = s.world.stage || 1;
         world.offeredCount = s.world.offeredCount || 0;
         world.deaths = s.world.deaths || 0;
+        world.playSeconds = s.world.playSeconds || 0;
+        world.clearTimeSeconds = s.world.clearTimeSeconds ?? null;
         world.graceClaimedStages = s.world.graceClaimedStages || {};
         for (let i = 1; i <= 4; i++) {
           world.stages[i] = Object.assign(createEmptyStageProgress(), s.world.stages?.[i] || {});
@@ -533,11 +537,25 @@
     clearModal.classList.add('open');
   }
 
+  function formatPlayTime(sec) {
+    const total = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
   function openEndingModal() {
     modalOpen = true;
     audio.bellToll();
+    if (world.clearTimeSeconds === null) {
+      world.clearTimeSeconds = Math.floor(world.playSeconds || 0);
+      saveGame();
+    }
     document.getElementById('end-lv').textContent = `Lv.${player.level}`;
     document.getElementById('end-deaths').textContent = `${world.deaths || 0}`;
+    document.getElementById('end-time').textContent = formatPlayTime(world.clearTimeSeconds);
     endingModal.classList.add('open');
   }
 
@@ -846,6 +864,9 @@
 
   function update(dt) {
     time += dt;
+    if (world.clearTimeSeconds === null) {
+      world.playSeconds = (world.playSeconds || 0) + dt;
+    }
     if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) banner.classList.remove('show'); }
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) infoToast.classList.remove('show'); }
 
