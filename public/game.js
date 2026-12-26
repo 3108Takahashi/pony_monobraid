@@ -523,6 +523,7 @@
     const sp = stProg();
     document.getElementById('cl-title').textContent = `STAGE ${world.stage} CLEARED`;
     document.getElementById('cl-sub').textContent = `${curStageMeta.bossTailName}を女神へ捧げた`;
+    document.getElementById('cl-art').src = `assets/clear_stage${world.stage}.jpg`;
     document.getElementById('cl-lv').textContent = `Lv.${player.level}`;
     document.getElementById('cl-rooms').textContent = `${Object.keys(sp.visited).length} / 20`;
     document.getElementById('cl-deaths').textContent = `${world.deaths || 0}`;

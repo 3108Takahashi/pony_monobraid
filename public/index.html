@@ -244,6 +244,14 @@
     font-size: 12px; color: #d8cfc4; line-height: 1.9; white-space: pre-line;
     margin: 12px 0 16px; text-align: left; letter-spacing: 0.06em;
   }
+  .clear-art-wrap {
+    width: 100%; aspect-ratio: 16 / 9; margin: 10px 0 12px;
+    border: 1px solid #8a7352; background: #09070c; overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.85);
+  }
+  .clear-art-wrap img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
   .clear-stats {
     display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 14px;
   }
@@ -364,6 +372,7 @@
     <div class="m-card" style="border-color:#b89758;">
       <div class="m-title" id="cl-title" style="font-size:17px;">STAGE 1 CLEARED</div>
       <div class="m-sub" id="cl-sub" style="color:#dec285;">双尾を女神へ捧げた</div>
+      <div class="clear-art-wrap"><img id="cl-art" src="assets/clear_stage1.jpg" alt="Stage Clear Illustration"></div>
       <div class="clear-stats">
         <div class="c-stat"><small>到達レベル</small><b id="cl-lv">Lv.1</b></div>
         <div class="c-stat"><small>探索部屋数</small><b id="cl-rooms">0 / 20</b></div>
@@ -380,7 +389,8 @@
     <div class="m-card" style="border-color:#dec285; background:linear-gradient(180deg, #1f1218, #0c0910);">
       <div class="m-title" style="font-size:18px; color:#f2dfb0;">ポニーテールの女神の天罰</div>
       <div class="m-sub" style="color:#c7525e;">四つの双尾が揃い、審判は下された</div>
-      <div class="lore-text" style="font-size:11.5px; margin:10px 0 12px;">
+      <div class="clear-art-wrap"><img id="end-art" src="assets/clear_stage4.jpg" alt="Ending Illustration"></div>
+      <div class="lore-text" style="font-size:11px; margin:8px 0 10px;">
         四つの神殿より断ち切られた双尾が祭壇に捧げられた瞬間、灰色の空が裂け、冷徹なる黄金の雷火がツインテール教の痕跡をすべて焼き払った。
 
         異端は滅びた。だが戻ったのは慈悲の光ではない。
