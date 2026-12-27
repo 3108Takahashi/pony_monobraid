@@ -320,10 +320,10 @@ window.Sprites = (() => {
       aura: 'rgba(210, 48, 68, 0.22)'
     },
     blonde_pony: {
-      id: 'blonde_pony', name: '金髪ポニテ（黒衣）', sub: 'お礼コード②（広告非表示＋1枚絵）',
+      id: 'blonde_pony', name: '黄金の巡礼者', sub: 'お礼コード②（広告非表示＋1枚絵）',
       art: 'assets/special_blonde_pony.jpg',
-      artTitle: '金髪ポニテ（黒衣） — 陽光のポニーテール神殿',
-      artDesc: '在りし日の壮麗な神殿と黒衣の金髪ポニーテール（特典1枚絵）',
+      artTitle: '黄金の巡礼者 — 陽光のポニーテール神殿',
+      artDesc: '在りし日の壮麗な神殿に佇む黄金の巡礼者（特典1枚絵）',
       ringOuter: '#e5b84b', ringInner: '#fff6cc',
       spinOuter: 'rgba(232, 184, 72, 0.82)', spinInner: '#fff8d6',
       bowOuter: 'rgba(84, 58, 16, 0.72)', bowInner: 'rgba(255, 236, 158, 0.88)',

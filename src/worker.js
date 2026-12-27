@@ -185,7 +185,7 @@ export default {
           ok: true,
           unlocked: ['silver', 'crimson', 'blonde_pony', 'twintail'],
           hideIntroAd: true,
-          label: '【金髪ポニテ（黒衣）】【金髪双尾の背教者】＋服装2種＆広告非表示を解放しました！'
+          label: '【黄金の巡礼者】【金髪双尾の背教者】＋服装2種＆広告非表示を解放しました！'
         });
       }
       if (code === cTier1) {
