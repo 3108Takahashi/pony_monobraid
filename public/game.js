@@ -669,10 +669,24 @@
   let galArtIdx = 0;
   let galPlayingBgmId = 'title';
 
+  function getUnlockedGalleryArts() {
+    const list = GALLERY_ARTS.slice();
+    const bonusOrder = ['silver', 'crimson', 'blonde_pony', 'twintail'];
+    for (const id of bonusOrder) {
+      const m = SKIN_META[id];
+      if (m && m.art && world.unlockedSkins && world.unlockedSkins[id]) {
+        list.push({ src: m.art, title: m.artTitle || m.name, desc: m.artDesc || m.sub });
+      }
+    }
+    return list;
+  }
+
   function renderGalleryArt() {
-    const a = GALLERY_ARTS[galArtIdx];
+    const arts = getUnlockedGalleryArts();
+    if (galArtIdx >= arts.length) galArtIdx = 0;
+    const a = arts[galArtIdx];
     document.getElementById('gal-img').src = a.src;
-    document.getElementById('gal-cap').textContent = `${galArtIdx + 1} / ${GALLERY_ARTS.length}　${a.title}`;
+    document.getElementById('gal-cap').textContent = `${galArtIdx + 1} / ${arts.length}　${a.title}`;
     document.getElementById('gal-desc').textContent = a.desc;
   }
 
@@ -703,8 +717,8 @@
       const m = SKIN_META[id];
       const unlocked = id === 'default' || !!(world.unlockedSkins && world.unlockedSkins[id]);
       const equipped = (world.skin || 'default') === id;
-      const btn = document.createElement('button');
-      btn.className = 'skin-item' + (equipped ? ' equipped' : '') + (!unlocked ? ' locked' : '');
+      const row = document.createElement('div');
+      row.className = 'skin-item' + (equipped ? ' equipped' : '') + (!unlocked ? ' locked' : '');
       const cv = document.createElement('canvas');
       cv.className = 'skin-prev';
       cv.width = 48; cv.height = 54;
@@ -718,21 +732,35 @@
       const info = document.createElement('div');
       info.className = 'skin-info';
       info.innerHTML = `${m.name}<small>${m.sub}</small>`;
+      const rightBox = document.createElement('div');
+      rightBox.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;';
       const badge = document.createElement('span');
       badge.style.fontSize = '10.5px';
       badge.textContent = equipped ? '★ 装備中' : unlocked ? '着替える' : '🔒 未解放';
-      btn.appendChild(cv);
-      btn.appendChild(info);
-      btn.appendChild(badge);
+      rightBox.appendChild(badge);
+      if (unlocked && m.art) {
+        const artBtn = document.createElement('button');
+        artBtn.type = 'button';
+        artBtn.className = 'skin-art-btn';
+        artBtn.textContent = '🖼 1枚絵';
+        artBtn.onclick = (e) => {
+          e.stopPropagation();
+          openArtLightbox(m.art, `${m.artTitle || m.name} — ${m.artDesc || ''}`);
+        };
+        rightBox.appendChild(artBtn);
+      }
+      row.appendChild(cv);
+      row.appendChild(info);
+      row.appendChild(rightBox);
       if (unlocked) {
-        btn.onclick = () => {
+        row.onclick = () => {
           world.skin = id;
           audio.shrineChime();
           saveGame();
           renderGallerySkins();
         };
       }
-      list.appendChild(btn);
+      list.appendChild(row);
     }
   }
 
@@ -804,6 +832,7 @@
           redeemMsg.style.color = '#f2dfb0';
           redeemMsg.textContent = data.label || '特典衣装を解放しました！';
           renderGallerySkins();
+          renderGalleryArt();
         }
       } catch {
         redeemMsg.style.color = '#e8909a';
@@ -814,11 +843,13 @@
     };
   }
   document.getElementById('gal-prev').onclick = () => {
-    galArtIdx = (galArtIdx - 1 + GALLERY_ARTS.length) % GALLERY_ARTS.length;
+    const arts = getUnlockedGalleryArts();
+    galArtIdx = (galArtIdx - 1 + arts.length) % arts.length;
     renderGalleryArt();
   };
   document.getElementById('gal-next').onclick = () => {
-    galArtIdx = (galArtIdx + 1) % GALLERY_ARTS.length;
+    const arts = getUnlockedGalleryArts();
+    galArtIdx = (galArtIdx + 1) % arts.length;
     renderGalleryArt();
   };
   document.getElementById('gal-play-ending').onclick = () => {
@@ -924,7 +955,8 @@
     }, { passive: false });
   }
   document.getElementById('gal-img').onclick = () => {
-    const a = GALLERY_ARTS[galArtIdx];
+    const arts = getUnlockedGalleryArts();
+    const a = arts[galArtIdx] || arts[0];
     openArtLightbox(a.src, `${a.title} — ${a.desc}`);
   };
   const clArtEl = document.getElementById('cl-art');

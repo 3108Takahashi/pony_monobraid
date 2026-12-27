@@ -16,6 +16,14 @@ window.Sprites = (() => {
     ['sister_bow_up', 'assets/sister_bow_up.png'],
     ['sister_bow_down', 'assets/sister_bow_down.png'],
     ['sister_spin', 'assets/sister_spin.png'],
+    ['twintail_idle', 'assets/twintail_idle.png'],
+    ['twintail_walk1', 'assets/twintail_walk1.png'],
+    ['twintail_walk2', 'assets/twintail_walk2.png'],
+    ['twintail_back', 'assets/twintail_back.png'],
+    ['twintail_back_walk1', 'assets/twintail_back_walk1.png'],
+    ['twintail_back_walk2', 'assets/twintail_back_walk2.png'],
+    ['twintail_bow', 'assets/twintail_bow.png'],
+    ['twintail_spin', 'assets/twintail_spin.png'],
     ['enemy_cultist', 'assets/enemy_cultist.png'],
     ['enemy_crawler', 'assets/enemy_crawler.png'],
     ['enemy_acolyte', 'assets/enemy_acolyte.png'],
@@ -292,28 +300,40 @@ window.Sprites = (() => {
       aura: null
     },
     silver: {
-      id: 'silver', name: '白銀の聖女', sub: 'お礼コード①（服装変更）',
+      id: 'silver', name: '白銀の聖女', sub: 'お礼コード①（衣装変更＋1枚絵）',
+      art: 'assets/special_silver.jpg',
+      artTitle: '白銀の聖女 — 在りし日のポニーテール神殿',
+      artDesc: '荒廃する前の白亜の神殿に佇む白銀の聖女（特典1枚絵）',
       ringOuter: '#8ab4d8', ringInner: '#eef6ff',
       spinOuter: 'rgba(130, 185, 235, 0.75)', spinInner: '#eef8ff',
       bowOuter: 'rgba(28, 44, 68, 0.7)', bowInner: 'rgba(195, 232, 255, 0.8)',
       aura: 'rgba(175, 218, 255, 0.22)'
     },
     crimson: {
-      id: 'crimson', name: '深紅の審問官', sub: 'お礼コード①（服装変更）',
+      id: 'crimson', name: '深紅の審問官', sub: 'お礼コード①（衣装変更＋1枚絵）',
+      art: 'assets/special_crimson.jpg',
+      artTitle: '深紅の審問官 — 夕暮れの燭台礼拝堂',
+      artDesc: '深紅の法衣を纏い在りし日の神殿に立つ審問官（特典1枚絵）',
       ringOuter: '#d93848', ringInner: '#ffb399',
       spinOuter: 'rgba(210, 36, 56, 0.82)', spinInner: '#ffd1a6',
       bowOuter: 'rgba(90, 12, 24, 0.78)', bowInner: 'rgba(255, 130, 115, 0.8)',
       aura: 'rgba(210, 48, 68, 0.22)'
     },
     blonde_pony: {
-      id: 'blonde_pony', name: '金髪ポニテ（黒衣）', sub: 'お礼コード②（広告非表示付）',
+      id: 'blonde_pony', name: '金髪ポニテ（黒衣）', sub: 'お礼コード②（広告非表示＋1枚絵）',
+      art: 'assets/special_blonde_pony.jpg',
+      artTitle: '金髪ポニテ（黒衣） — 陽光のポニーテール神殿',
+      artDesc: '在りし日の壮麗な神殿と黒衣の金髪ポニーテール（特典1枚絵）',
       ringOuter: '#e5b84b', ringInner: '#fff6cc',
       spinOuter: 'rgba(232, 184, 72, 0.82)', spinInner: '#fff8d6',
       bowOuter: 'rgba(84, 58, 16, 0.72)', bowInner: 'rgba(255, 236, 158, 0.88)',
       aura: 'rgba(245, 210, 115, 0.24)'
     },
     twintail: {
-      id: 'twintail', name: '金髪双尾の背教者', sub: 'お礼コード②（15:44頃描き起こし反映）',
+      id: 'twintail', name: '金髪双尾の背教者', sub: 'お礼コード②（専用スプライト＋1枚絵）',
+      art: 'assets/special_twintail.jpg',
+      artTitle: '金髪双尾の背教者 — 朽ちた神殿の独り',
+      artDesc: '双尾の教義に疑念を抱き、怪異化を遅らせた背教者（特典1枚絵）',
       ringOuter: '#e5b84b', ringInner: '#ff9ca8',
       spinOuter: 'rgba(215, 65, 88, 0.82)', spinInner: '#fff4c2',
       bowOuter: 'rgba(84, 30, 42, 0.78)', bowInner: 'rgba(255, 224, 138, 0.88)',
@@ -321,8 +341,25 @@ window.Sprites = (() => {
     }
   };
 
+  const TWINTAIL_SPRITE_MAP = {
+    sister_idle: 'twintail_idle',
+    sister_walk1: 'twintail_walk1',
+    sister_walk2: 'twintail_walk2',
+    sister_back: 'twintail_back',
+    sister_back_walk1: 'twintail_back_walk1',
+    sister_back_walk2: 'twintail_back_walk2',
+    sister_bow: 'twintail_bow',
+    sister_bow_up: 'twintail_bow',
+    sister_bow_down: 'twintail_bow',
+    sister_spin: 'twintail_spin'
+  };
+
   const tintedCache = {};
   function getTintedSisterSprite(spriteKey, skinId = 'default') {
+    if (skinId === 'twintail') {
+      const nativeKey = TWINTAIL_SPRITE_MAP[spriteKey] || 'twintail_idle';
+      if (isReady(nativeKey)) return IMG[nativeKey];
+    }
     const im = IMG[spriteKey];
     if (!im || !im.complete || !im.naturalWidth) return null;
     if (!skinId || skinId === 'default' || !SKIN_META[skinId]) return im;
@@ -457,7 +494,12 @@ window.Sprites = (() => {
     let breatheY = 1.0;
 
     if (state === 'bow') {
-      if (facingUp) {
+      if (skinId === 'twintail') {
+        spriteKey = 'sister_bow';
+        targetH = 76;
+        flipX = facingLeft ? 1 : -1;
+        anchorYOff = facingDown ? 20 : 12;
+      } else if (facingUp) {
         spriteKey = 'sister_bow_up';
         targetH = 88;
         flipX = 1;
@@ -492,7 +534,8 @@ window.Sprites = (() => {
     if (isReady(spriteKey)) {
       const rawIm = IMG[spriteKey];
       const im = getTintedSisterSprite(spriteKey, skinId) || rawIm;
-      const srcW = rawIm.naturalWidth, srcH = rawIm.naturalHeight;
+      const srcW = im.width || im.naturalWidth || rawIm.naturalWidth;
+      const srcH = im.height || im.naturalHeight || rawIm.naturalHeight;
       const w = (srcW / srcH) * targetH;
       ctx.save();
       ctx.imageSmoothingEnabled = true;
@@ -502,7 +545,7 @@ window.Sprites = (() => {
       ctx.scale(flipX, breatheY);
 
       // In grounded idle, gently sway the ponytail region in the cathedral breeze!
-      if (!moving && state === 'idle' && (spriteKey === 'sister_idle' || spriteKey === 'sister_back')) {
+      if (skinId !== 'twintail' && !moving && state === 'idle' && (spriteKey === 'sister_idle' || spriteKey === 'sister_back')) {
         const swayPx = Math.sin(time * 2.8) * 2.4;
         if (spriteKey === 'sister_idle') {
           // Draw main body (right 62% of sprite) firmly planted
