@@ -725,12 +725,19 @@
     }
   }
 
-  function openGallery() {
+  function openGallery(initialTab = 'art') {
     audio.init();
     modalOpen = true;
+    const cleared = isGameCleared();
+    const tabsEl = galleryModal.querySelector('.gal-tabs');
+    const titleEl = galleryModal.querySelector('.m-title');
+    if (tabsEl) tabsEl.style.display = cleared ? 'flex' : 'none';
+    if (titleEl) titleEl.textContent = cleared ? '聖堂ギャラリー' : '衣装変更・お礼コード';
+    const tab = cleared ? initialTab : 'skin';
     renderGalleryArt();
     renderGalleryBgms();
     renderGallerySkins();
+    setGalleryTab(tab);
     galleryModal.classList.add('open');
   }
 
@@ -744,7 +751,9 @@
     if (tab === 'skin') renderGallerySkins();
   }
 
-  if (btnGallery) btnGallery.onclick = () => openGallery();
+  if (btnGallery) btnGallery.onclick = () => openGallery('art');
+  const btnSkins = document.getElementById('btn-skins');
+  if (btnSkins) btnSkins.onclick = () => openGallery('skin');
   document.getElementById('gal-tab-art').onclick = () => setGalleryTab('art');
   document.getElementById('gal-tab-bgm').onclick = () => setGalleryTab('bgm');
   document.getElementById('gal-tab-skin').onclick = () => setGalleryTab('skin');
