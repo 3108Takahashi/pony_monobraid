@@ -870,7 +870,11 @@ window.StageData = (() => {
           shrine: isStart ? { x: 120, y: 158, id: `endless_shrine_${f}`, label: `B${f}Fの祠` } : null,
           item: null,
           sw: null,
-          lore: null,
+          lore: (isStart && f === 1) ? {
+            x: 120, y: 292,
+            title: '血の滲んだ教団の通達',
+            text: '「地下隠れ家の全信徒へ告ぐ。\n　教団の中から背教者が出たらしい――金髪の双尾でありながら異形化を拒み、あろうことか元の仲間たちを刈り取っているという。\n　単尾の異端者もろとも、見つけ次第その場で殺せ。誰一人として階段の先へ通すな……。」'
+          } : null,
           traps,
           spikes,
           enemies,
