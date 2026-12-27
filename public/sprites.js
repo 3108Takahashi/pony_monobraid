@@ -302,8 +302,8 @@ window.Sprites = (() => {
     silver: {
       id: 'silver', name: '白銀の聖女', sub: 'お礼コード①（衣装変更＋1枚絵）',
       art: 'assets/special_silver.jpg',
-      artTitle: '白銀の聖女 — 在りし日のポニーテール神殿',
-      artDesc: '荒廃する前の白亜の神殿に佇む白銀の聖女（特典1枚絵）',
+      artTitle: '白銀の聖女 — 月明かりの修道院中庭',
+      artDesc: '満月と白百合が彩る静謐な中庭の噴水にて（特典1枚絵）',
       ringOuter: '#8ab4d8', ringInner: '#eef6ff',
       spinOuter: 'rgba(130, 185, 235, 0.75)', spinInner: '#eef8ff',
       bowOuter: 'rgba(28, 44, 68, 0.7)', bowInner: 'rgba(195, 232, 255, 0.8)',
@@ -312,8 +312,8 @@ window.Sprites = (() => {
     crimson: {
       id: 'crimson', name: '深紅の審問官', sub: 'お礼コード①（衣装変更＋1枚絵）',
       art: 'assets/special_crimson.jpg',
-      artTitle: '深紅の審問官 — 夕暮れの燭台礼拝堂',
-      artDesc: '深紅の法衣を纏い在りし日の神殿に立つ審問官（特典1枚絵）',
+      artTitle: '深紅の審問官 — 晴天の広場でひと休み',
+      artDesc: '古い石畳のテラスでアイスを味わう穏やかな休日（特典1枚絵）',
       ringOuter: '#d93848', ringInner: '#ffb399',
       spinOuter: 'rgba(210, 36, 56, 0.82)', spinInner: '#ffd1a6',
       bowOuter: 'rgba(90, 12, 24, 0.78)', bowInner: 'rgba(255, 130, 115, 0.8)',
