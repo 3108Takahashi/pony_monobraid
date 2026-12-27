@@ -137,11 +137,18 @@
   #intro-notice {
     position: absolute; inset: 0; z-index: 50;
     background: rgba(5, 4, 7, 0.94);
-    display: flex; align-items: center; justify-content: center;
-    padding: 24px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    padding: 20px; cursor: pointer;
     transition: opacity 0.6s ease;
   }
   #intro-notice.hidden { opacity: 0; pointer-events: none; }
+  #intro-notice.hidden .notice-ad { display: none; }
+  .notice-ad {
+    max-width: 100%; min-height: 50px;
+    display: flex; justify-content: center; align-items: center;
+    cursor: default; touch-action: auto;
+  }
+  .notice-ad * { touch-action: auto; }
   .notice-card {
     width: 100%; max-width: 310px;
     background: rgba(16, 12, 20, 0.96);
@@ -419,6 +426,11 @@
       </div>
       <div class="notice-sound">※BGM・効果音が再生されます（画面右上で消音可）</div>
       <div class="notice-tap">タップして進む</div>
+    </div>
+    <div class="notice-ad" onpointerdown="event.stopPropagation()" ontouchend="event.stopPropagation()" onclick="event.stopPropagation()">
+      <!-- admax -->
+      <script src="https://adm.shinobi.jp/s/041d397d16abc9d42675be0aeb7b055a"></script>
+      <!-- admax -->
     </div>
   </div>
 
