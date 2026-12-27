@@ -291,6 +291,38 @@
   }
   .bgm-item.playing { border-color: #dec285; background: #2a2127; color: #f2dfb0; }
   .bgm-item small { display: block; font-size: 9.5px; color: #9c8f83; margin-top: 1px; }
+  .skin-list {
+    display: flex; flex-direction: column; gap: 6px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    max-height: 40vh; margin-bottom: 8px; padding-right: 4px;
+  }
+  .skin-list * { touch-action: pan-y; }
+  .skin-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 6px 10px; font-family: inherit; text-align: left;
+    background: #17131d; border: 1px solid #443942; color: #d8cfc4; cursor: pointer;
+    flex-shrink: 0;
+  }
+  .skin-item.equipped { border-color: #dec285; background: #2a2127; color: #f2dfb0; }
+  .skin-item.locked { opacity: 0.62; cursor: default; }
+  .skin-prev { width: 38px; height: 42px; flex-shrink: 0; background: #0c0910; border: 1px solid #3c3138; }
+  .skin-info { flex: 1; font-size: 11.5px; }
+  .skin-info small { display: block; font-size: 9.5px; color: #9c8f83; margin-top: 2px; }
+  .redeem-box {
+    border-top: 1px solid #30262e; padding-top: 8px; margin-bottom: 8px; flex-shrink: 0;
+  }
+  .redeem-row { display: flex; gap: 6px; }
+  #redeem-input {
+    flex: 1; min-width: 0; padding: 7px 8px; font-family: inherit; font-size: 11px;
+    background: #0c0910; border: 1px solid #5c4b3f; color: #f2dfb0;
+    user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
+  #redeem-btn {
+    padding: 7px 12px; font-family: inherit; font-size: 11px; flex-shrink: 0;
+    background: #2b2126; border: 1px solid #b89758; color: #f2dfb0; cursor: pointer;
+  }
+  #redeem-msg { font-size: 10px; color: #dec285; margin-top: 5px; min-height: 14px; text-align: center; }
   #art-lightbox {
     position: fixed; inset: 0; z-index: 60;
     background: rgba(4, 3, 6, 0.96);
@@ -450,7 +482,7 @@
       <button class="title-btn" id="btn-start">巡礼を始める</button>
       <button class="title-btn" id="btn-endless" style="display:none; border-color:#b82538; background:linear-gradient(180deg, rgba(78,16,28,0.92), rgba(26,8,14,0.96)); color:#f4d6d6;">地下隠れ家へ潜る（無限殲滅）</button>
       <div id="endless-record-hint" style="display:none; font-size:10px; color:#d4b37f; text-align:center; letter-spacing:0.08em; margin-top:-4px;"></div>
-      <button class="title-btn sec" id="btn-gallery" style="display:none; border-color:#b89758; color:#f2dfb0;">聖堂ギャラリー（音楽・1枚絵）</button>
+      <button class="title-btn sec" id="btn-gallery" style="display:none; border-color:#b89758; color:#f2dfb0;">聖堂ギャラリー（絵・音楽・衣装）</button>
       <button class="title-btn sec" id="btn-title-auth">Googleでログイン（クラウド保存）</button>
     </div>
     <div class="title-quote">「一つに束ねられし魂は天へ昇り、二つに裂かれし魂は地を這う獣となる」</div>
@@ -521,8 +553,9 @@
     <div class="m-card" style="border-color:#b89758; background:linear-gradient(180deg, #19131c, #0b090f);">
       <div class="m-title" style="font-size:16px; color:#f2dfb0;">聖堂ギャラリー</div>
       <div class="gal-tabs">
-        <button class="gal-tab active" id="gal-tab-art">1枚絵（6枚）</button>
-        <button class="gal-tab" id="gal-tab-bgm">音楽室（6曲）</button>
+        <button class="gal-tab active" id="gal-tab-art">1枚絵</button>
+        <button class="gal-tab" id="gal-tab-bgm">音楽室</button>
+        <button class="gal-tab" id="gal-tab-skin">衣装変更</button>
       </div>
       <div id="gal-pane-art">
         <div class="clear-art-wrap" style="margin:2px 0 6px; cursor:zoom-in;"><img id="gal-img" src="assets/clear_stage1.jpg" alt="Gallery Art"></div>
@@ -537,6 +570,17 @@
       </div>
       <div id="gal-pane-bgm" style="display:none; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;">
         <div class="bgm-list" id="gal-bgm-list"></div>
+      </div>
+      <div id="gal-pane-skin" style="display:none; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;">
+        <div class="skin-list" id="gal-skin-list"></div>
+        <div class="redeem-box">
+          <div style="font-size:10px; color:#b8aa9c; margin-bottom:5px; text-align:center;">支援のお礼コード入力（Googleアカウントに永続保存）</div>
+          <div class="redeem-row">
+            <input id="redeem-input" type="text" placeholder="お礼コードを入力" autocomplete="off">
+            <button id="redeem-btn">解放する</button>
+          </div>
+          <div id="redeem-msg"></div>
+        </div>
       </div>
       <button class="m-close" id="gal-close">タイトル画面へ戻る</button>
     </div>

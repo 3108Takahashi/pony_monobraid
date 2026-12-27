@@ -282,22 +282,117 @@ window.Sprites = (() => {
     }
   }
 
-  // ===== HAND-PAINTED OPTION 2 SISTER PROTAGONIST (4-way + real walk + idle ponytail sway) =====
-  function drawSister(ctx, wx, wy, angle, state, t, dur, charge, invuln, time, moving = false, walkPhase = 0) {
+  // ===== PROTAGONIST SKINS (Pixel-tinted offscreen cache — works on all mobile & desktop browsers!) =====
+  const SKIN_META = {
+    default: {
+      id: 'default', name: '黒衣のシスター', sub: '標準衣装',
+      ringOuter: PAL.crimson3, ringInner: PAL.gold3,
+      spinOuter: 'rgba(161, 47, 63, 0.75)', spinInner: PAL.gold3,
+      bowOuter: 'rgba(15, 13, 20, 0.7)', bowInner: 'rgba(222, 194, 133, 0.65)',
+      aura: null
+    },
+    silver: {
+      id: 'silver', name: '白銀の聖女', sub: 'お礼特典（Tier 1）',
+      ringOuter: '#8ab4d8', ringInner: '#eef6ff',
+      spinOuter: 'rgba(130, 185, 235, 0.75)', spinInner: '#eef8ff',
+      bowOuter: 'rgba(28, 44, 68, 0.7)', bowInner: 'rgba(195, 232, 255, 0.8)',
+      aura: 'rgba(175, 218, 255, 0.22)'
+    },
+    crimson: {
+      id: 'crimson', name: '深紅の審問官', sub: 'お礼特典（Tier 2）',
+      ringOuter: '#d93848', ringInner: '#ffb399',
+      spinOuter: 'rgba(210, 36, 56, 0.82)', spinInner: '#ffd1a6',
+      bowOuter: 'rgba(90, 12, 24, 0.78)', bowInner: 'rgba(255, 130, 115, 0.8)',
+      aura: 'rgba(210, 48, 68, 0.22)'
+    },
+    gold: {
+      id: 'gold', name: '黄金の聖紐', sub: 'お礼特典（Tier 3・広告非表示）',
+      ringOuter: '#e5b84b', ringInner: '#fff6cc',
+      spinOuter: 'rgba(232, 184, 72, 0.82)', spinInner: '#fff8d6',
+      bowOuter: 'rgba(84, 58, 16, 0.72)', bowInner: 'rgba(255, 236, 158, 0.88)',
+      aura: 'rgba(245, 210, 115, 0.26)'
+    }
+  };
+
+  const tintedCache = {};
+  function getTintedSisterSprite(spriteKey, skinId = 'default') {
+    const im = IMG[spriteKey];
+    if (!im || !im.complete || !im.naturalWidth) return null;
+    if (!skinId || skinId === 'default' || !SKIN_META[skinId]) return im;
+    const cacheKey = `${spriteKey}__${skinId}`;
+    if (tintedCache[cacheKey]) return tintedCache[cacheKey];
+
+    const w = im.naturalWidth, h = im.naturalHeight;
+    const oc = document.createElement('canvas');
+    oc.width = w; oc.height = h;
+    const octx = oc.getContext('2d');
+    octx.drawImage(im, 0, 0);
+    const idata = octx.getImageData(0, 0, w, h);
+    const d = idata.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 16) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      // Preserve warm face/hand skin pixels
+      const isSkin = r > 135 && g > 95 && b > 75 && (r - b) > 22 && (r - g) > 8 && (r - g) < 62;
+      if (isSkin) continue;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (skinId === 'silver') {
+        // Luminous silver-white vestments & cool platinum hair
+        const v = Math.min(248, Math.round(lum * 1.45 + 62));
+        d[i] = Math.min(255, Math.round(v * 0.94));
+        d[i + 1] = Math.min(255, Math.round(v * 0.98));
+        d[i + 2] = Math.min(255, Math.round(v * 1.07));
+      } else if (skinId === 'crimson') {
+        // Deep gothic inquisitor burgundy-crimson vestments & blood-gold trim
+        if (lum < 120) {
+          d[i] = Math.min(255, Math.round(r * 1.65 + 54));
+          d[i + 1] = Math.max(0, Math.round(g * 0.62 + 8));
+          d[i + 2] = Math.max(0, Math.round(b * 0.68 + 14));
+        } else {
+          d[i] = Math.min(255, Math.round(r * 1.08 + 12));
+          d[i + 1] = Math.round(g * 0.88);
+          d[i + 2] = Math.round(b * 0.86);
+        }
+      } else if (skinId === 'gold') {
+        // Radiant golden-blonde ponytail & gilded holy habit
+        const v = Math.min(245, Math.round(lum * 1.38 + 46));
+        d[i] = Math.min(255, Math.round(v * 1.12));
+        d[i + 1] = Math.min(255, Math.round(v * 0.94));
+        d[i + 2] = Math.min(255, Math.round(v * 0.56));
+      }
+    }
+    octx.putImageData(idata, 0, 0);
+    tintedCache[cacheKey] = oc;
+    return oc;
+  }
+
+  // ===== HAND-PAINTED OPTION 2 SISTER PROTAGONIST (4-way + real walk + idle ponytail sway + Skins) =====
+  function drawSister(ctx, wx, wy, angle, state, t, dur, charge, invuln, time, moving = false, walkPhase = 0, skinId = 'default') {
     const cx = Math.round(wx * S);
     const cy = Math.round(wy * S);
+    const skin = SKIN_META[skinId] || SKIN_META.default;
 
     // Soft elliptical ground shadow (stays firmly planted on floor)
     ctx.fillStyle = 'rgba(0,0,0,0.52)';
     ctx.beginPath(); ctx.ellipse(cx, cy + 11, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
 
-    // Charge ring (crimson & tarnished gold)
+    // Subtle sacred skin aura halo under feet
+    if (skin.aura) {
+      const pulse = 1 + Math.sin(time * 3.2) * 0.1;
+      const ag = ctx.createRadialGradient(cx, cy - 10, 4, cx, cy - 10, 34 * pulse);
+      ag.addColorStop(0, skin.aura);
+      ag.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath(); ctx.arc(cx, cy - 10, 34 * pulse, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Charge ring (skin-themed!)
     if (state === 'charge') {
       const r = 28 + (1 - charge) * 14;
-      ctx.strokeStyle = PAL.crimson3;
+      ctx.strokeStyle = skin.ringOuter;
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(cx, cy - 8, r + 2, -Math.PI / 2, -Math.PI / 2 + charge * Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = PAL.gold3;
+      ctx.strokeStyle = skin.ringInner;
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(cx, cy - 8, r, -Math.PI / 2, -Math.PI / 2 + charge * Math.PI * 2); ctx.stroke();
     }
@@ -308,9 +403,9 @@ window.Sprites = (() => {
       ctx.save();
       ctx.translate(cx, cy - 6);
       ctx.rotate(p * Math.PI * 3.5);
-      ctx.strokeStyle = 'rgba(161, 47, 63, 0.75)'; ctx.lineWidth = 7;
+      ctx.strokeStyle = skin.spinOuter; ctx.lineWidth = 7;
       ctx.beginPath(); ctx.arc(0, 0, 52, 0.15, Math.PI * 1.85); ctx.stroke();
-      ctx.strokeStyle = PAL.gold3; ctx.lineWidth = 3;
+      ctx.strokeStyle = skin.spinInner; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, 48, 0.1, Math.PI * 1.65); ctx.stroke();
       ctx.restore();
     }
@@ -322,9 +417,9 @@ window.Sprites = (() => {
         ctx.save();
         ctx.translate(cx, cy - 10);
         ctx.rotate(angle);
-        ctx.strokeStyle = 'rgba(15, 13, 20, 0.7)'; ctx.lineWidth = 10;
+        ctx.strokeStyle = skin.bowOuter; ctx.lineWidth = 10;
         ctx.beginPath(); ctx.arc(16, 0, 34, -0.85, 0.85); ctx.stroke();
-        ctx.strokeStyle = 'rgba(222, 194, 133, 0.65)'; ctx.lineWidth = 2.5;
+        ctx.strokeStyle = skin.bowInner; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(20, 0, 36, -0.65, 0.65); ctx.stroke();
         ctx.restore();
       }
@@ -377,8 +472,10 @@ window.Sprites = (() => {
     }
 
     if (isReady(spriteKey)) {
-      const im = IMG[spriteKey];
-      const w = (im.naturalWidth / im.naturalHeight) * targetH;
+      const rawIm = IMG[spriteKey];
+      const im = getTintedSisterSprite(spriteKey, skinId) || rawIm;
+      const srcW = rawIm.naturalWidth, srcH = rawIm.naturalHeight;
+      const w = (srcW / srcH) * targetH;
       ctx.save();
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
@@ -391,15 +488,15 @@ window.Sprites = (() => {
         const swayPx = Math.sin(time * 2.8) * 2.4;
         if (spriteKey === 'sister_idle') {
           // Draw main body (right 62% of sprite) firmly planted
-          const splitSrcX = Math.floor(im.naturalWidth * 0.36);
+          const splitSrcX = Math.floor(srcW * 0.36);
           const splitDstX = -w / 2 + w * 0.36;
-          ctx.drawImage(im, splitSrcX, 0, im.naturalWidth - splitSrcX, im.naturalHeight,
+          ctx.drawImage(im, splitSrcX, 0, srcW - splitSrcX, srcH,
             splitDstX, -targetH, w * 0.64, targetH);
           // Draw cascading ponytail (left 38% of sprite) with gentle sway around golden-point root!
           ctx.save();
           ctx.translate(splitDstX, -targetH * 0.88);
           ctx.rotate(swayPx * 0.025);
-          ctx.drawImage(im, 0, 0, splitSrcX + 2, im.naturalHeight,
+          ctx.drawImage(im, 0, 0, splitSrcX + 2, srcH,
             -w * 0.36, -targetH * 0.12, w * 0.36 + 1, targetH);
           ctx.restore();
         } else {
@@ -407,7 +504,7 @@ window.Sprites = (() => {
           ctx.drawImage(im, -w / 2, -targetH, w, targetH);
           ctx.save();
           ctx.translate(swayPx * 0.6, 0);
-          ctx.drawImage(im, 0, Math.floor(im.naturalHeight * 0.18), im.naturalWidth, Math.floor(im.naturalHeight * 0.36),
+          ctx.drawImage(im, 0, Math.floor(srcH * 0.18), srcW, Math.floor(srcH * 0.36),
             -w / 2, -targetH * 0.82, w, targetH * 0.36);
           ctx.restore();
         }
@@ -595,7 +692,8 @@ window.Sprites = (() => {
   }
 
   return {
-    S, PAL, px, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine,
+    S, PAL, px, SKIN_META, getTintedSisterSprite,
+    getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine,
     drawPillar, drawPew, drawSwitch, drawKey
   };
 })();

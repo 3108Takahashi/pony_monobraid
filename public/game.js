@@ -6,7 +6,7 @@
   const audio = new DarkAudio();
 
   const { RW, RH, WALL, DOOR_W, DOOR_H, STAGE_META, buildStageRooms, buildEndlessFloor } = window.StageData;
-  const { S, PAL, px, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine, drawPillar, drawPew, drawSwitch, drawKey } = window.Sprites;
+  const { S, PAL, px, SKIN_META, getTintedSisterSprite, getRoomBackground, drawZones, drawSister, drawEnemy, drawShrine, drawPillar, drawPew, drawSwitch, drawKey } = window.Sprites;
 
   const SAVE_KEY = 'monobraid_stage1_v1';
 
@@ -33,6 +33,9 @@
     playSeconds: 0,
     clearTimeSeconds: null,
     everCleared: false,
+    skin: 'default',
+    unlockedSkins: { default: true },
+    hideIntroAd: false,
     endlessBestFloor: 0,
     endlessBestKills: 0,
     graceClaimedStages: {}, // { stage1: true, stage2: true, ... }
@@ -158,6 +161,13 @@
         world.playSeconds = s.world.playSeconds || 0;
         world.clearTimeSeconds = s.world.clearTimeSeconds ?? null;
         world.everCleared = !!(s.world.everCleared || s.world.clearTimeSeconds !== null || (s.world.offeredCount || 0) >= 4 || (s.world.stages?.[4]?.bossTailOffered));
+        world.skin = (s.world.skin && SKIN_META[s.world.skin]) ? s.world.skin : 'default';
+        world.unlockedSkins = Object.assign({ default: true }, s.world.unlockedSkins || {});
+        world.hideIntroAd = !!s.world.hideIntroAd;
+        if (world.hideIntroAd) {
+          const adEl = document.querySelector('.notice-ad');
+          if (adEl) adEl.style.display = 'none';
+        }
         world.endlessBestFloor = s.world.endlessBestFloor || 0;
         world.endlessBestKills = s.world.endlessBestKills || 0;
         world.graceClaimedStages = s.world.graceClaimedStages || {};
@@ -673,28 +683,116 @@
     }
   }
 
+  function renderGallerySkins() {
+    const list = document.getElementById('gal-skin-list');
+    if (!list) return;
+    list.innerHTML = '';
+    const order = ['default', 'silver', 'crimson', 'gold'];
+    for (const id of order) {
+      const m = SKIN_META[id];
+      const unlocked = id === 'default' || !!(world.unlockedSkins && world.unlockedSkins[id]);
+      const equipped = (world.skin || 'default') === id;
+      const btn = document.createElement('button');
+      btn.className = 'skin-item' + (equipped ? ' equipped' : '') + (!unlocked ? ' locked' : '');
+      const cv = document.createElement('canvas');
+      cv.className = 'skin-prev';
+      cv.width = 48; cv.height = 54;
+      const pctx = cv.getContext('2d');
+      const im = getTintedSisterSprite('sister_idle', id);
+      if (im) {
+        const th = 46;
+        const tw = (im.width || im.naturalWidth) / (im.height || im.naturalHeight) * th;
+        pctx.drawImage(im, (48 - tw) / 2, 54 - th - 2, tw, th);
+      }
+      const info = document.createElement('div');
+      info.className = 'skin-info';
+      info.innerHTML = `${m.name}<small>${m.sub}</small>`;
+      const badge = document.createElement('span');
+      badge.style.fontSize = '10.5px';
+      badge.textContent = equipped ? '★ 装備中' : unlocked ? '着替える' : '🔒 未解放';
+      btn.appendChild(cv);
+      btn.appendChild(info);
+      btn.appendChild(badge);
+      if (unlocked) {
+        btn.onclick = () => {
+          world.skin = id;
+          audio.shrineChime();
+          saveGame();
+          renderGallerySkins();
+        };
+      }
+      list.appendChild(btn);
+    }
+  }
+
   function openGallery() {
     audio.init();
     modalOpen = true;
     renderGalleryArt();
     renderGalleryBgms();
+    renderGallerySkins();
     galleryModal.classList.add('open');
   }
 
+  function setGalleryTab(tab) {
+    ['art', 'bgm', 'skin'].forEach(k => {
+      document.getElementById(`gal-tab-${k}`).classList.toggle('active', k === tab);
+      const pane = document.getElementById(`gal-pane-${k}`);
+      if (pane) pane.style.display = k === tab ? (k === 'art' ? 'block' : 'flex') : 'none';
+    });
+    if (tab === 'bgm') renderGalleryBgms();
+    if (tab === 'skin') renderGallerySkins();
+  }
+
   if (btnGallery) btnGallery.onclick = () => openGallery();
-  document.getElementById('gal-tab-art').onclick = () => {
-    document.getElementById('gal-tab-art').classList.add('active');
-    document.getElementById('gal-tab-bgm').classList.remove('active');
-    document.getElementById('gal-pane-art').style.display = 'block';
-    document.getElementById('gal-pane-bgm').style.display = 'none';
-  };
-  document.getElementById('gal-tab-bgm').onclick = () => {
-    document.getElementById('gal-tab-bgm').classList.add('active');
-    document.getElementById('gal-tab-art').classList.remove('active');
-    document.getElementById('gal-pane-bgm').style.display = 'flex';
-    document.getElementById('gal-pane-art').style.display = 'none';
-    renderGalleryBgms();
-  };
+  document.getElementById('gal-tab-art').onclick = () => setGalleryTab('art');
+  document.getElementById('gal-tab-bgm').onclick = () => setGalleryTab('bgm');
+  document.getElementById('gal-tab-skin').onclick = () => setGalleryTab('skin');
+
+  const redeemBtn = document.getElementById('redeem-btn');
+  const redeemInput = document.getElementById('redeem-input');
+  const redeemMsg = document.getElementById('redeem-msg');
+  if (redeemBtn && redeemInput) {
+    redeemBtn.onclick = async () => {
+      const code = redeemInput.value.trim();
+      if (!code) { redeemMsg.textContent = 'お礼コードを入力してください'; return; }
+      redeemBtn.disabled = true;
+      redeemMsg.textContent = '確認中…';
+      try {
+        const res = await fetch('/api/redeem', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          redeemMsg.style.color = '#e8909a';
+          redeemMsg.textContent = data.error || 'コードが正しくありません';
+        } else {
+          if (!world.unlockedSkins) world.unlockedSkins = { default: true };
+          for (const sk of (data.unlocked || [])) world.unlockedSkins[sk] = true;
+          if (data.hideIntroAd) {
+            world.hideIntroAd = true;
+            const adEl = document.querySelector('.notice-ad');
+            if (adEl) adEl.style.display = 'none';
+          }
+          const latest = (data.unlocked || [])[data.unlocked.length - 1];
+          if (latest && SKIN_META[latest]) world.skin = latest;
+          saveGame();
+          audio.shrineChime();
+          redeemInput.value = '';
+          redeemMsg.style.color = '#f2dfb0';
+          redeemMsg.textContent = data.label || '特典衣装を解放しました！';
+          renderGallerySkins();
+        }
+      } catch {
+        redeemMsg.style.color = '#e8909a';
+        redeemMsg.textContent = '通信エラーが発生しました';
+      } finally {
+        redeemBtn.disabled = false;
+      }
+    };
+  }
   document.getElementById('gal-prev').onclick = () => {
     galArtIdx = (galArtIdx - 1 + GALLERY_ARTS.length) % GALLERY_ARTS.length;
     renderGalleryArt();
@@ -2531,7 +2629,7 @@
     if (player.state !== 'dead') {
       drawList.push({
         y: player.y,
-        fn: () => drawSister(ctx, player.x, player.y, player.angle, player.state, player.t, player.dur, player.charge, player.inv, time, player.moving, player.walkPhase)
+        fn: () => drawSister(ctx, player.x, player.y, player.angle, player.state, player.t, player.dur, player.charge, player.inv, time, player.moving, player.walkPhase, world.skin || 'default')
       });
     }
     drawList.sort((a, b) => a.y - b.y);

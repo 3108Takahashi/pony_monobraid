@@ -127,6 +127,48 @@ export default {
       });
     }
 
+    // Thank-You Code Redemption API (unlocks supporter skins; synced to Google account via /api/save!)
+    if (url.pathname === '/api/redeem' && request.method === 'POST') {
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ ok: false, error: '不正なリクエストです' }, 400);
+      }
+      const code = String(body?.code || '').trim().toUpperCase();
+      if (!code) return jsonResponse({ ok: false, error: 'コードを入力してください' }, 400);
+
+      const cSilver = (env.CODE_SILVER || 'MONOBRAID-SILVER').trim().toUpperCase();
+      const cCrimson = (env.CODE_CRIMSON || 'MONOBRAID-CRIMSON').trim().toUpperCase();
+      const cGold = (env.CODE_GOLD || 'MONOBRAID-GOLD').trim().toUpperCase();
+
+      if (code === cGold) {
+        return jsonResponse({
+          ok: true,
+          unlocked: ['silver', 'crimson', 'gold'],
+          hideIntroAd: true,
+          label: '【黄金の聖紐】を含む全衣装＆最初の広告非表示が解放されました！'
+        });
+      }
+      if (code === cCrimson) {
+        return jsonResponse({
+          ok: true,
+          unlocked: ['silver', 'crimson'],
+          hideIntroAd: false,
+          label: '【白銀の聖女】【深紅の審問官】が解放されました！'
+        });
+      }
+      if (code === cSilver) {
+        return jsonResponse({
+          ok: true,
+          unlocked: ['silver'],
+          hideIntroAd: false,
+          label: '【白銀の聖女】が解放されました！'
+        });
+      }
+      return jsonResponse({ ok: false, error: 'お礼コードが見つかりませんでした' }, 400);
+    }
+
     // Standalone Ponytail Evo progress check
     if (url.pathname === '/api/pony-evo' && request.method === 'GET') {
       let user;
