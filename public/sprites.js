@@ -378,6 +378,22 @@ window.Sprites = (() => {
       console.warn('getTintedSisterSprite fallback (canvas tainted):', err.message);
       return im;
     }
+    const isBack = spriteKey.indexOf('back') !== -1;
+    const isBow = spriteKey.indexOf('bow') !== -1;
+    const isSpin = spriteKey.indexOf('spin') !== -1;
+    function isHairPixel(nx, ny) {
+      if (isBack) {
+        return ny < 0.24 || (nx > 0.36 && nx < 0.68 && ny < 0.56);
+      }
+      if (isBow) {
+        return ny < 0.32 || (nx < 0.48 && ny < 0.68);
+      }
+      if (isSpin) {
+        return ny < 0.32;
+      }
+      return ny < 0.235 || (nx < 0.255 && ny < 0.52) || (nx < 0.36 && ny < 0.29);
+    }
+
     const d = idata.data;
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 16) continue;
@@ -386,29 +402,34 @@ window.Sprites = (() => {
       const isSkin = r > 135 && g > 95 && b > 75 && (r - b) > 22 && (r - g) > 8 && (r - g) < 62;
       if (isSkin) continue;
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const isGold = r > 118 && g > 88 && b < 85 && (r - b) > 32 && (g - b) > 16;
+      const pxX = (i / 4) % w;
+      const pxY = Math.floor((i / 4) / w);
+      const nx = pxX / w, ny = pxY / h;
+      const inHair = isHairPixel(nx, ny);
+
       if (skinId === 'silver') {
-        // Luminous silver-white vestments & cool platinum hair
+        // Luminous silver-white vestments & cool platinum hair (preserve gold cross/ribbon)
+        if (isGold) continue;
         const v = Math.min(248, Math.round(lum * 1.45 + 62));
         d[i] = Math.min(255, Math.round(v * 0.94));
         d[i + 1] = Math.min(255, Math.round(v * 0.98));
         d[i + 2] = Math.min(255, Math.round(v * 1.07));
       } else if (skinId === 'crimson') {
-        // Deep gothic inquisitor burgundy-crimson vestments & blood-gold trim
+        // Keep hair jet-black, white collar crisp white, gold cross/ribbon gold; dye vestments deep crimson!
+        if (inHair || isGold || lum > 155) continue;
         if (lum < 120) {
-          d[i] = Math.min(255, Math.round(r * 1.65 + 54));
-          d[i + 1] = Math.max(0, Math.round(g * 0.62 + 8));
-          d[i + 2] = Math.max(0, Math.round(b * 0.68 + 14));
+          d[i] = Math.min(255, Math.round(r * 1.85 + 62));
+          d[i + 1] = Math.max(0, Math.round(g * 0.56 + 6));
+          d[i + 2] = Math.max(0, Math.round(b * 0.62 + 12));
         } else {
-          d[i] = Math.min(255, Math.round(r * 1.08 + 12));
-          d[i + 1] = Math.round(g * 0.88);
-          d[i + 2] = Math.round(b * 0.86);
+          d[i] = Math.min(255, Math.round(r * 1.15 + 16));
+          d[i + 1] = Math.round(g * 0.85);
+          d[i + 2] = Math.round(b * 0.84);
         }
       } else if (skinId === 'blonde_pony' || skinId === 'twintail') {
-        // Keep dark nun habit black, recolor hair region (upper head + cascading ponytail left side) to luminous golden-blonde!
-        const pxX = (i / 4) % w;
-        const pxY = Math.floor((i / 4) / w);
-        const inHairZone = (pxY < h * 0.44) || (pxX < w * 0.44 && pxY < h * 0.76);
-        if (inHairZone && lum < 115) {
+        // Keep dark nun habit black, recolor hair region only to luminous golden-blonde!
+        if (inHair && !isGold && lum < 118) {
           const v = Math.min(242, Math.round(lum * 1.95 + 78));
           d[i] = Math.min(255, Math.round(v * 1.12));
           d[i + 1] = Math.min(255, Math.round(v * 0.94));
