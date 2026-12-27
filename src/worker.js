@@ -138,8 +138,8 @@ export default {
       const code = String(body?.code || '').trim().toUpperCase();
       if (!code) return jsonResponse({ ok: false, error: 'コードを入力してください' }, 400);
 
-      const cTier1 = (env.CODE_TIER1 || 'MONOBRAID-VESTMENTS').trim().toUpperCase();
-      const cTier2 = (env.CODE_TIER2 || 'MONOBRAID-BLONDE').trim().toUpperCase();
+      const cTier1 = (env.CODE_TIER1 || 'MONOBRAID-VEST-7K4M9X').trim().toUpperCase();
+      const cTier2 = (env.CODE_TIER2 || 'MONOBRAID-BLND-R8W3Q6').trim().toUpperCase();
 
       if (code === cTier2) {
         return jsonResponse({
