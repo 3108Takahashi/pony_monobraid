@@ -325,8 +325,9 @@
   }
 
   canvas.addEventListener('pointerdown', e => {
-    if (modalOpen || transition) return;
+    if (modalOpen || transition || titleOpen) return;
     audio.init();
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
     const p = toLogical(e.clientX, e.clientY);
     touch = { id: e.pointerId, sx: p.x, sy: p.y, cx: p.x, cy: p.y, t0: performance.now(), moved: false, charging: false };
   });
@@ -374,6 +375,11 @@
   window.addEventListener('keyup', e => {
     keys[e.code] = false;
     if (e.code === 'KeyK' && player.state === 'charge') releaseSpin();
+  });
+  window.addEventListener('blur', () => {
+    touch = null;
+    moveVec.x = 0; moveVec.y = 0;
+    for (const k of Object.keys(keys)) keys[k] = false;
   });
 
   function doBowSlam(tx, ty) {
@@ -538,6 +544,7 @@
 
   function returnToTitle() {
     modalOpen = false;
+    touch = null; moveVec.x = 0; moveVec.y = 0;
     endingModal.classList.remove('open');
     endlessOverModal.classList.remove('open');
     if (endless.active) {
@@ -546,6 +553,10 @@
         Object.assign(player, endless.savedCampaignPlayer);
         endless.savedCampaignPlayer = null;
       }
+      player.state = 'idle';
+      player.hp = player.maxHp; player.st = player.maxSt;
+      player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0;
+      player.iceVx = 0; player.iceVy = 0;
       switchStage(world.stage, false);
     }
     titleOpen = true;
@@ -947,10 +958,8 @@
         if (btnTitleAuth) btnTitleAuth.textContent = 'Googleでログイン（クラウド保存）';
       }
       if (status === 'cloud_loaded') {
-        if (save) {
+        if (save && !endless.active) {
           applySaveData(save);
-          enterRoom(player.roomKey, false);
-          btnStart.textContent = '巡礼を再開する';
           showToast('クラウドから進行データを読み込みました', 2.4);
         }
         if (ponyEvo) {
@@ -1644,7 +1653,7 @@
         dmgNums.push({ x: player.x, y: player.y - 16, vy: -20, text: `-${pDmg}`, life: 0.65, col: isToxic ? '#d98cff' : '#9ef078' });
         if (player.hp <= 0) {
           player.poisonTimer = 0; player.poisonTick = 0; player.poisonLevel = 0;
-          damagePlayer(1); // triggers normal death flow
+          killPlayer(); // bypasses invuln frames so HP 0 never zombies!
           return;
         }
       }
@@ -2150,6 +2159,28 @@
     }
   }
 
+  function killPlayer() {
+    if (player.state === 'dead') return;
+    player.hp = 0;
+    player.state = 'dead'; player.t = 0;
+    audio.death();
+    if (endless.active) {
+      let updated = false;
+      if (endless.floor > (world.endlessBestFloor || 0)) { world.endlessBestFloor = endless.floor; updated = true; }
+      if (endless.kills > (world.endlessBestKills || 0)) { world.endlessBestKills = endless.kills; updated = true; }
+      if (updated) saveGame();
+      showBanner('YOU DIED', `地下隠れ家 B${endless.floor}F にて力尽きた（殲滅 ${endless.kills}体）`, '#9c2d3b', 1.8);
+    } else {
+      world.deaths = (world.deaths || 0) + 1;
+      if (player.shards > 0) {
+        bloodstain = { stage: world.stage, roomKey: player.roomKey, x: player.x, y: player.y, amount: player.shards };
+        player.shards = 0;
+      }
+      renderMinimap();
+      showBanner('YOU DIED', '髪束はその場に落ちた…\n最後に休んだ祠へ戻されます', '#9c2d3b', 2.2);
+    }
+  }
+
   function damagePlayer(amt) {
     if (player.inv > 0 || player.state === 'dead') return;
     player.hp = Math.max(0, player.hp - amt);
@@ -2158,29 +2189,7 @@
     burst(player.x, player.y, PAL.crimson2, 12, 55);
     dmgNums.push({ x: player.x, y: player.y - 16, vy: -22, text: `-${amt}`, life: 0.65, col: PAL.crimson4 });
     if (player.hp <= 0) {
-      player.state = 'dead'; player.t = 0;
-      audio.death();
-      if (endless.active) {
-        let updated = false;
-        if (endless.floor > (world.endlessBestFloor || 0)) { world.endlessBestFloor = endless.floor; updated = true; }
-        if (endless.kills > (world.endlessBestKills || 0)) { world.endlessBestKills = endless.kills; updated = true; }
-        if (updated) {
-          // Save best record without clobbering campaign player stats
-          const backup = { maxHp: player.maxHp, maxSt: player.maxSt, atk: player.atk, level: player.level, shards: player.shards };
-          if (endless.savedCampaignPlayer) Object.assign(player, endless.savedCampaignPlayer);
-          saveGame();
-          Object.assign(player, backup);
-        }
-        showBanner('YOU DIED', `地下隠れ家 B${endless.floor}F にて力尽きた（殲滅 ${endless.kills}体）`, '#9c2d3b', 1.8);
-      } else {
-        world.deaths = (world.deaths || 0) + 1;
-        if (player.shards > 0) {
-          bloodstain = { stage: world.stage, roomKey: player.roomKey, x: player.x, y: player.y, amount: player.shards };
-          player.shards = 0;
-        }
-        renderMinimap();
-        showBanner('YOU DIED', '髪束はその場に落ちた…\n最後に休んだ祠へ戻されます', '#9c2d3b', 2.2);
-      }
+      killPlayer();
     } else {
       player.state = 'hurt'; player.t = 0;
     }
@@ -2227,8 +2236,8 @@
       }
     }
 
-    // Bloodstain recovery
-    if (bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === player.roomKey) {
+    // Bloodstain recovery (Campaign only — isolated from Endless Mode!)
+    if (!endless.active && bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === player.roomKey) {
       if (Math.hypot(player.x - bloodstain.x, player.y - bloodstain.y) < 14) {
         player.shards += bloodstain.amount;
         bloodstain = null;
@@ -2282,7 +2291,10 @@
       if (sp.collected.silverKey) kHtml += '<span class="key-badge" style="border-color:#dcd3c7;color:#fff;">銀鍵</span>';
       if (sp.heldBossTail) kHtml += '<span class="key-badge" style="border-color:#b82538;color:#f0a8b0;">ボスの双尾</span>';
     }
-    keysRow.innerHTML = kHtml;
+    if (kHtml !== updateHUD.prevKeysHtml) {
+      keysRow.innerHTML = kHtml;
+      updateHUD.prevKeysHtml = kHtml;
+    }
 
     const boss = activeEnemies.find(e => e.boss && e.hp > 0);
     bossHud.style.opacity = boss ? '1' : '0';
@@ -2534,8 +2546,8 @@
   }
 
   function drawDynamicEntities(room) {
-    // Bloodstain (glowing severed hair-relic)
-    if (bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === room.key) {
+    // Bloodstain (glowing severed hair-relic — Campaign only!)
+    if (!endless.active && bloodstain && bloodstain.stage === world.stage && bloodstain.roomKey === room.key) {
       const p = 1 + Math.sin(time * 6) * 0.2;
       const bx = bloodstain.x * S, by = bloodstain.y * S;
       ctx.fillStyle = 'rgba(222, 194, 133, 0.28)';

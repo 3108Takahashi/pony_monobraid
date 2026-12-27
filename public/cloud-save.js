@@ -17,7 +17,13 @@ let currentUser = null;
 const listeners = new Set();
 
 function notify(status, extra = {}) {
-  for (const fn of listeners) fn({ user: currentUser, status, ...extra });
+  for (const fn of listeners) {
+    try {
+      fn({ user: currentUser, status, ...extra });
+    } catch (err) {
+      console.warn('CloudSave listener error:', err);
+    }
+  }
 }
 
 if (isConfigured) {
@@ -27,13 +33,17 @@ if (isConfigured) {
     onAuthStateChanged(auth, async (user) => {
       currentUser = user || null;
       if (currentUser) {
+        const uid = currentUser.uid;
         notify('signed_in');
         try {
           const result = await loadCloudSave();
+          // Guard against sign-out or account switch while awaiting cloud load
+          if (!currentUser || currentUser.uid !== uid) return;
           if (result) {
             notify('cloud_loaded', { save: result.save, ponyEvo: result.ponyEvo });
           }
         } catch (err) {
+          if (!currentUser || currentUser.uid !== uid) return;
           console.warn('Cloud load failed:', err);
           notify('cloud_error', { error: err.message });
         }
@@ -89,17 +99,22 @@ async function uploadCloudSave(saveObj) {
   const token = await getIdToken();
   if (!token) return false;
   notify('syncing');
-  const res = await fetch('/api/save', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify({ save: saveObj })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  notify('synced');
-  return true;
+  try {
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ save: saveObj })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    notify('synced');
+    return true;
+  } catch (err) {
+    notify('cloud_error', { error: err.message });
+    throw err;
+  }
 }
 
 async function deleteCloudSave() {

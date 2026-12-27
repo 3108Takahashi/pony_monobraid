@@ -258,7 +258,7 @@ window.StageData = (() => {
     add(0, 2, {
       name: '西水門の前室', carpet: 'v', doors: { s: 'iron', n: 'open', e: 'open' },
       zones: [w(48, 140, 144, 100)],
-      traps: [{ side: 'e', pos: 192, interval: 2.2, offset: 0.4 }],
+      traps: [{ side: 'e', pos: 128, interval: 2.2, offset: 0.4 }],
       enemies: [{ kind: 'cultist', x: 120, y: 150 }, { kind: 'crawler', x: 120, y: 238 }]
     });
     add(1, 2, {
@@ -316,7 +316,7 @@ window.StageData = (() => {
     add(3, 1, {
       name: '東の水門渡り廊下', carpet: 'cross', doors: { w: 'open', s: 'open', n: 'open', e: 'open' },
       zones: [w(56, 134, 128, 116)],
-      traps: [{ side: 'n', pos: 120, interval: 2.1, offset: 0.5 }],
+      traps: [{ side: 'n', pos: 76, interval: 2.1, offset: 0.5 }],
       enemies: [{ kind: 'cultist', x: 94, y: 188 }, { kind: 'acolyte', x: 152, y: 188 }, { kind: 'crawler', x: 120, y: 244 }]
     });
     add(4, 1, {
@@ -526,7 +526,7 @@ window.StageData = (() => {
     add(4, 1, {
       name: '吹雪の東渡り廊下', carpet: 'v', doors: { s: 'open', n: 'open', w: 'open' },
       zones: [ic(52, 134, 136, 116)],
-      traps: [{ side: 'n', pos: 120, interval: 1.9, offset: 0.5 }],
+      traps: [{ side: 'n', pos: 76, interval: 1.9, offset: 0.5 }],
       enemies: [{ kind: 'crawler', x: 120, y: 152 }, { kind: 'poisoner', x: 120, y: 238 }]
     });
     add(3, 1, {
@@ -848,7 +848,7 @@ window.StageData = (() => {
               }
             }
           } else {
-            const minCnt = Math.min(6, 3 + Math.floor((f - 1) * 0.65));
+            const minCnt = Math.min(validSlots.length, Math.min(6, 3 + Math.floor((f - 1) * 0.65)));
             const maxCnt = Math.min(validSlots.length, Math.min(8, minCnt + 2));
             const count = randInt(minCnt, Math.max(minCnt, maxCnt));
             for (let i = 0; i < count; i++) {

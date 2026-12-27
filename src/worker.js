@@ -3,6 +3,29 @@
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 let cachedJwks = null;
 let cachedJwksExpiry = 0;
+let lastJwksRefresh = 0;
+
+// In-memory per-IP sliding window rate limiter for /api/redeem (prevents brute-force guessing)
+const redeemAttempts = new Map();
+function isRedeemRateLimited(ip) {
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+  const maxAttempts = 10;
+  const key = ip || 'unknown';
+  const list = (redeemAttempts.get(key) || []).filter(ts => now - ts < windowMs);
+  if (list.length >= maxAttempts) {
+    redeemAttempts.set(key, list);
+    return true;
+  }
+  list.push(now);
+  redeemAttempts.set(key, list);
+  if (redeemAttempts.size > 500) {
+    for (const [k, v] of redeemAttempts) {
+      if (!v.length || now - v[v.length - 1] >= windowMs) redeemAttempts.delete(k);
+    }
+  }
+  return false;
+}
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -24,15 +47,26 @@ function base64UrlToUint8Array(str) {
 
 async function getFirebasePublicKey(kid) {
   const now = Date.now();
-  if (!cachedJwks || now >= cachedJwksExpiry) {
+  const fetchJwks = async () => {
     const res = await fetch(JWKS_URL);
     if (!res.ok) throw new Error('Failed to fetch Firebase JWKS');
     const data = await res.json();
     cachedJwks = data.keys || [];
-    // Cache for 1 hour
-    cachedJwksExpiry = now + 3600 * 1000;
+    const cc = res.headers.get('Cache-Control') || '';
+    const m = cc.match(/max-age=(\d+)/i);
+    const ttlSec = m ? Math.max(60, Math.min(3600, Number(m[1]))) : 3600;
+    cachedJwksExpiry = Date.now() + ttlSec * 1000;
+    lastJwksRefresh = Date.now();
+  };
+  if (!cachedJwks || now >= cachedJwksExpiry) {
+    await fetchJwks();
   }
-  const jwk = cachedJwks.find(k => k.kid === kid);
+  let jwk = cachedJwks.find(k => k.kid === kid);
+  // Handle Google JWKS key rotation without waiting for cache expiry (60s cooldown)
+  if (!jwk && Date.now() - lastJwksRefresh > 60 * 1000) {
+    await fetchJwks();
+    jwk = cachedJwks.find(k => k.kid === kid);
+  }
   if (!jwk) throw new Error('Unknown JWT key id');
   return crypto.subtle.importKey(
     'jwk',
@@ -53,14 +87,18 @@ async function verifyFirebaseToken(token, projectId) {
 
   const header = JSON.parse(new TextDecoder().decode(base64UrlToUint8Array(headerB64)));
   const payload = JSON.parse(new TextDecoder().decode(base64UrlToUint8Array(payloadB64)));
+  if (!header || typeof header !== 'object' || !payload || typeof payload !== 'object') {
+    throw new Error('Malformed JWT payload');
+  }
 
-  if (header.alg !== 'RS256' || !header.kid) throw new Error('Unsupported JWT alg');
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) throw new Error('Unsupported JWT alg');
   const nowSec = Math.floor(Date.now() / 1000);
   if (!payload.exp || payload.exp <= nowSec) throw new Error('Token expired');
   if (!payload.iat || payload.iat > nowSec + 300) throw new Error('Invalid iat');
+  if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 300) throw new Error('Invalid auth_time');
   if (payload.aud !== projectId) throw new Error('Invalid aud');
   if (payload.iss !== `https://securetoken.google.com/${projectId}`) throw new Error('Invalid iss');
-  if (!payload.sub || typeof payload.sub !== 'string') throw new Error('Missing sub');
+  if (!payload.sub || typeof payload.sub !== 'string' || payload.sub.length > 128) throw new Error('Invalid sub');
 
   const pubKey = await getFirebasePublicKey(header.kid);
   const data = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
@@ -119,16 +157,17 @@ export default {
 
     // Health check
     if (url.pathname === '/api/health') {
-      return jsonResponse({
-        ok: true,
-        dbBound: !!env.DB,
-        ponyEvoDbBound: !!env.PONY_EVO_DB,
-        firebaseConfigured: !!(env.FIREBASE_PROJECT_ID && env.FIREBASE_PROJECT_ID !== 'REPLACE_WITH_FIREBASE_PROJECT_ID')
-      });
+      if (request.method !== 'GET') return jsonResponse({ error: 'Method not allowed' }, 405);
+      return jsonResponse({ ok: true });
     }
 
-    // Thank-You Code Redemption API (unlocks supporter skins; synced to Google account via /api/save!)
-    if (url.pathname === '/api/redeem' && request.method === 'POST') {
+    // Thank-You Code Redemption API (rate-limited, server-side verified)
+    if (url.pathname === '/api/redeem') {
+      if (request.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405);
+      const clientIp = request.headers.get('CF-Connecting-IP') || '';
+      if (isRedeemRateLimited(clientIp)) {
+        return jsonResponse({ ok: false, error: '試行回数が多すぎます。1分ほど待ってから再試行してください' }, 429);
+      }
       let body;
       try {
         body = await request.json();
@@ -136,7 +175,7 @@ export default {
         return jsonResponse({ ok: false, error: '不正なリクエストです' }, 400);
       }
       const code = String(body?.code || '').trim().toUpperCase();
-      if (!code) return jsonResponse({ ok: false, error: 'コードを入力してください' }, 400);
+      if (!code || code.length > 64) return jsonResponse({ ok: false, error: 'コードを入力してください' }, 400);
 
       const cTier1 = (env.CODE_TIER1 || 'MB-7K4M9X').trim().toUpperCase();
       const cTier2 = (env.CODE_TIER2 || 'MB-R8W3Q6').trim().toUpperCase();
@@ -161,14 +200,16 @@ export default {
     }
 
     // Standalone Ponytail Evo progress check
-    if (url.pathname === '/api/pony-evo' && request.method === 'GET') {
+    if (url.pathname === '/api/pony-evo') {
+      if (request.method !== 'GET') return jsonResponse({ error: 'Method not allowed' }, 405);
       let user;
       try {
         user = await authenticate(request, env);
       } catch (err) {
-        return jsonResponse({ error: 'Unauthorized', detail: err.message }, 401);
+        console.warn('Auth error on /api/pony-evo:', err.message);
+        return jsonResponse({ error: 'Unauthorized' }, 401);
       }
-      if (!user) return jsonResponse({ error: 'Missing Bearer token' }, 401);
+      if (!user) return jsonResponse({ error: 'Unauthorized' }, 401);
       const ponyEvo = await fetchPonyEvoProgress(env, user.uid);
       return jsonResponse({ ponyEvo });
     }
@@ -176,29 +217,46 @@ export default {
     // Cloud Save API (Cloudflare D1 + Firebase Auth)
     if (url.pathname === '/api/save') {
       if (!env.DB) {
-        return jsonResponse({ error: 'D1 database binding (DB) is not configured' }, 503);
+        return jsonResponse({ error: 'Service unavailable' }, 503);
       }
 
       let user;
       try {
         user = await authenticate(request, env);
       } catch (err) {
-        return jsonResponse({ error: 'Unauthorized', detail: err.message }, 401);
+        console.warn('Auth error on /api/save:', err.message);
+        return jsonResponse({ error: 'Unauthorized' }, 401);
       }
       if (!user) {
-        return jsonResponse({ error: 'Missing Bearer token' }, 401);
+        return jsonResponse({ error: 'Unauthorized' }, 401);
       }
 
       if (request.method === 'GET') {
-        const [row, ponyEvo] = await Promise.all([
-          env.DB.prepare('SELECT save_json, updated_at FROM player_saves WHERE user_id = ?').bind(user.uid).first(),
-          fetchPonyEvoProgress(env, user.uid)
-        ]);
-        if (!row) return jsonResponse({ save: null, ponyEvo });
-        return jsonResponse({ save: JSON.parse(row.save_json), updatedAt: row.updated_at, ponyEvo });
+        try {
+          const [row, ponyEvo] = await Promise.all([
+            env.DB.prepare('SELECT save_json, updated_at FROM player_saves WHERE user_id = ?').bind(user.uid).first(),
+            fetchPonyEvoProgress(env, user.uid)
+          ]);
+          if (!row) return jsonResponse({ save: null, ponyEvo });
+          let parsedSave = null;
+          try {
+            parsedSave = JSON.parse(row.save_json);
+          } catch (parseErr) {
+            console.error('Corrupted save_json for user:', user.uid, parseErr.message);
+            return jsonResponse({ save: null, ponyEvo });
+          }
+          return jsonResponse({ save: parsedSave, updatedAt: row.updated_at, ponyEvo });
+        } catch (err) {
+          console.error('GET /api/save D1 error:', err.message);
+          return jsonResponse({ error: 'Failed to load save' }, 500);
+        }
       }
 
       if (request.method === 'POST') {
+        const contentLen = Number(request.headers.get('Content-Length') || 0);
+        if (contentLen > 65536) {
+          return jsonResponse({ error: 'Save payload too large' }, 413);
+        }
         let body;
         try {
           body = await request.json();
@@ -206,37 +264,52 @@ export default {
           return jsonResponse({ error: 'Invalid JSON body' }, 400);
         }
         const save = body && body.save;
-        if (!save || typeof save !== 'object') {
+        if (!save || typeof save !== 'object' || Array.isArray(save)) {
           return jsonResponse({ error: 'Missing save object' }, 400);
         }
         const saveStr = JSON.stringify(save);
-        if (saveStr.length > 32768) {
+        if (new TextEncoder().encode(saveStr).byteLength > 32768) {
           return jsonResponse({ error: 'Save payload too large' }, 413);
         }
-        const level = Number(save.player?.level || 1);
+        const rawLevel = Number(save.player?.level);
+        const level = Number.isFinite(rawLevel) && rawLevel >= 1 ? Math.min(999, Math.floor(rawLevel)) : 1;
         const bossDefeated = save.world?.bossDefeated ? 1 : 0;
 
-        await env.DB.prepare(`
-          INSERT INTO player_saves (user_id, email, display_name, save_json, level, boss_defeated, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
-          ON CONFLICT(user_id) DO UPDATE SET
-            email = excluded.email,
-            display_name = excluded.display_name,
-            save_json = excluded.save_json,
-            level = excluded.level,
-            boss_defeated = excluded.boss_defeated,
-            updated_at = datetime('now')
-        `).bind(user.uid, user.email, user.name, saveStr, level, bossDefeated).run();
-
-        return jsonResponse({ ok: true });
+        try {
+          await env.DB.prepare(`
+            INSERT INTO player_saves (user_id, email, display_name, save_json, level, boss_defeated, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+            ON CONFLICT(user_id) DO UPDATE SET
+              email = excluded.email,
+              display_name = excluded.display_name,
+              save_json = excluded.save_json,
+              level = excluded.level,
+              boss_defeated = excluded.boss_defeated,
+              updated_at = datetime('now')
+          `).bind(user.uid, user.email, user.name, saveStr, level, bossDefeated).run();
+          return jsonResponse({ ok: true });
+        } catch (err) {
+          console.error('POST /api/save D1 error:', err.message);
+          return jsonResponse({ error: 'Failed to save data' }, 500);
+        }
       }
 
       if (request.method === 'DELETE') {
-        await env.DB.prepare('DELETE FROM player_saves WHERE user_id = ?').bind(user.uid).run();
-        return jsonResponse({ ok: true });
+        try {
+          await env.DB.prepare('DELETE FROM player_saves WHERE user_id = ?').bind(user.uid).run();
+          return jsonResponse({ ok: true });
+        } catch (err) {
+          console.error('DELETE /api/save D1 error:', err.message);
+          return jsonResponse({ error: 'Failed to delete save' }, 500);
+        }
       }
 
       return jsonResponse({ error: 'Method not allowed' }, 405);
+    }
+
+    // Never fall through unknown /api/* paths to static assets
+    if (url.pathname.startsWith('/api/')) {
+      return jsonResponse({ error: 'Not Found' }, 404);
     }
 
     // Serve static game assets from ./public

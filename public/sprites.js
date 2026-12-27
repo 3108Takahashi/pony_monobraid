@@ -101,7 +101,7 @@ window.Sprites = (() => {
   };
 
   function getRoomBackground(room, RW, RH, WALL, theme = 'cathedral') {
-    const cacheKey = `${theme}:${room.key}`;
+    const cacheKey = `${theme}:${room.key}:${room.carpet || ''}:${room.shrine ? 1 : 0}`;
     if (roomBgCache.has(cacheKey)) return roomBgCache.get(cacheKey);
     const tp = THEME_PALS[theme] || THEME_PALS.cathedral;
     const cw = RW * S, ch = RH * S, ws = WALL * S;
@@ -334,7 +334,13 @@ window.Sprites = (() => {
     oc.width = w; oc.height = h;
     const octx = oc.getContext('2d');
     octx.drawImage(im, 0, 0);
-    const idata = octx.getImageData(0, 0, w, h);
+    let idata;
+    try {
+      idata = octx.getImageData(0, 0, w, h);
+    } catch (err) {
+      console.warn('getTintedSisterSprite fallback (canvas tainted):', err.message);
+      return im;
+    }
     const d = idata.data;
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 16) continue;

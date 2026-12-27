@@ -58,9 +58,16 @@ class DarkAudio {
       el.muted = true;
       const p = el.play();
       if (p && typeof p.then === 'function') {
-        p.then(() => { el.pause(); el.currentTime = 0; el.muted = this.muted; }).catch(() => { el.muted = this.muted; });
+        p.then(() => {
+          if (this.bgmMode === 'none') {
+            el.pause();
+            try { el.currentTime = 0; } catch {}
+          }
+          el.muted = this.muted;
+        }).catch(() => { el.muted = this.muted; });
       } else {
-        el.pause(); el.currentTime = 0; el.muted = this.muted;
+        if (this.bgmMode === 'none') { el.pause(); el.currentTime = 0; }
+        el.muted = this.muted;
       }
     }
   }
@@ -77,7 +84,8 @@ class DarkAudio {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) this.ctx = new AudioCtx();
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    // iOS Safari transitions AudioContext to 'interrupted' after phone calls / app switches
+    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
       this.ctx.resume().catch(() => {});
     }
     this.ensureBgmEl();
@@ -221,7 +229,7 @@ class DarkAudio {
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+    const bufferSize = Math.max(1, Math.floor(this.ctx.sampleRate * Math.max(0.01, duration)));
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
