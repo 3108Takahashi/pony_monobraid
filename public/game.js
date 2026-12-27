@@ -687,7 +687,7 @@
     const list = document.getElementById('gal-skin-list');
     if (!list) return;
     list.innerHTML = '';
-    const order = ['default', 'silver', 'crimson', 'gold'];
+    const order = ['default', 'silver', 'crimson', 'blonde_pony', 'twintail'];
     for (const id of order) {
       const m = SKIN_META[id];
       const unlocked = id === 'default' || !!(world.unlockedSkins && world.unlockedSkins[id]);

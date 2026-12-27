@@ -138,32 +138,23 @@ export default {
       const code = String(body?.code || '').trim().toUpperCase();
       if (!code) return jsonResponse({ ok: false, error: 'コードを入力してください' }, 400);
 
-      const cSilver = (env.CODE_SILVER || 'MONOBRAID-SILVER').trim().toUpperCase();
-      const cCrimson = (env.CODE_CRIMSON || 'MONOBRAID-CRIMSON').trim().toUpperCase();
-      const cGold = (env.CODE_GOLD || 'MONOBRAID-GOLD').trim().toUpperCase();
+      const cTier1 = (env.CODE_TIER1 || 'MONOBRAID-VESTMENTS').trim().toUpperCase();
+      const cTier2 = (env.CODE_TIER2 || 'MONOBRAID-BLONDE').trim().toUpperCase();
 
-      if (code === cGold) {
+      if (code === cTier2) {
         return jsonResponse({
           ok: true,
-          unlocked: ['silver', 'crimson', 'gold'],
+          unlocked: ['silver', 'crimson', 'blonde_pony', 'twintail'],
           hideIntroAd: true,
-          label: '【黄金の聖紐】を含む全衣装＆最初の広告非表示が解放されました！'
+          label: '【金髪ポニテ（黒衣）】【金髪双尾の背教者】＋服装2種＆広告非表示を解放しました！'
         });
       }
-      if (code === cCrimson) {
+      if (code === cTier1) {
         return jsonResponse({
           ok: true,
           unlocked: ['silver', 'crimson'],
           hideIntroAd: false,
-          label: '【白銀の聖女】【深紅の審問官】が解放されました！'
-        });
-      }
-      if (code === cSilver) {
-        return jsonResponse({
-          ok: true,
-          unlocked: ['silver'],
-          hideIntroAd: false,
-          label: '【白銀の聖女】が解放されました！'
+          label: '服装変更2種（【白銀の聖女】【深紅の審問官】）を解放しました！'
         });
       }
       return jsonResponse({ ok: false, error: 'お礼コードが見つかりませんでした' }, 400);

@@ -292,25 +292,32 @@ window.Sprites = (() => {
       aura: null
     },
     silver: {
-      id: 'silver', name: '白銀の聖女', sub: 'お礼特典（Tier 1）',
+      id: 'silver', name: '白銀の聖女', sub: 'お礼コード①（服装変更）',
       ringOuter: '#8ab4d8', ringInner: '#eef6ff',
       spinOuter: 'rgba(130, 185, 235, 0.75)', spinInner: '#eef8ff',
       bowOuter: 'rgba(28, 44, 68, 0.7)', bowInner: 'rgba(195, 232, 255, 0.8)',
       aura: 'rgba(175, 218, 255, 0.22)'
     },
     crimson: {
-      id: 'crimson', name: '深紅の審問官', sub: 'お礼特典（Tier 2）',
+      id: 'crimson', name: '深紅の審問官', sub: 'お礼コード①（服装変更）',
       ringOuter: '#d93848', ringInner: '#ffb399',
       spinOuter: 'rgba(210, 36, 56, 0.82)', spinInner: '#ffd1a6',
       bowOuter: 'rgba(90, 12, 24, 0.78)', bowInner: 'rgba(255, 130, 115, 0.8)',
       aura: 'rgba(210, 48, 68, 0.22)'
     },
-    gold: {
-      id: 'gold', name: '黄金の聖紐', sub: 'お礼特典（Tier 3・広告非表示）',
+    blonde_pony: {
+      id: 'blonde_pony', name: '金髪ポニテ（黒衣）', sub: 'お礼コード②（広告非表示付）',
       ringOuter: '#e5b84b', ringInner: '#fff6cc',
       spinOuter: 'rgba(232, 184, 72, 0.82)', spinInner: '#fff8d6',
       bowOuter: 'rgba(84, 58, 16, 0.72)', bowInner: 'rgba(255, 236, 158, 0.88)',
-      aura: 'rgba(245, 210, 115, 0.26)'
+      aura: 'rgba(245, 210, 115, 0.24)'
+    },
+    twintail: {
+      id: 'twintail', name: '金髪双尾の背教者', sub: 'お礼コード②（15:44頃描き起こし反映）',
+      ringOuter: '#e5b84b', ringInner: '#ff9ca8',
+      spinOuter: 'rgba(215, 65, 88, 0.82)', spinInner: '#fff4c2',
+      bowOuter: 'rgba(84, 30, 42, 0.78)', bowInner: 'rgba(255, 224, 138, 0.88)',
+      aura: 'rgba(245, 195, 110, 0.26)'
     }
   };
 
@@ -353,12 +360,17 @@ window.Sprites = (() => {
           d[i + 1] = Math.round(g * 0.88);
           d[i + 2] = Math.round(b * 0.86);
         }
-      } else if (skinId === 'gold') {
-        // Radiant golden-blonde ponytail & gilded holy habit
-        const v = Math.min(245, Math.round(lum * 1.38 + 46));
-        d[i] = Math.min(255, Math.round(v * 1.12));
-        d[i + 1] = Math.min(255, Math.round(v * 0.94));
-        d[i + 2] = Math.min(255, Math.round(v * 0.56));
+      } else if (skinId === 'blonde_pony' || skinId === 'twintail') {
+        // Keep dark nun habit black, recolor hair region (upper head + cascading ponytail left side) to luminous golden-blonde!
+        const pxX = (i / 4) % w;
+        const pxY = Math.floor((i / 4) / w);
+        const inHairZone = (pxY < h * 0.44) || (pxX < w * 0.44 && pxY < h * 0.76);
+        if (inHairZone && lum < 115) {
+          const v = Math.min(242, Math.round(lum * 1.95 + 78));
+          d[i] = Math.min(255, Math.round(v * 1.12));
+          d[i + 1] = Math.min(255, Math.round(v * 0.94));
+          d[i + 2] = Math.min(255, Math.round(v * 0.48));
+        }
       }
     }
     octx.putImageData(idata, 0, 0);
